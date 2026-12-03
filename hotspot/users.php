@@ -145,9 +145,9 @@ if (!isset($_SESSION["mikhmon"])) {
  
   <div class="col-6">
     <?php if ($comm != "") { ?>
-  <button class="btn bg-red" onclick="if(confirm('Are you sure to delete username by comment (<?= $comm; ?>)?')){loadpage('./?remove-hotspot-user-by-comment=<?= $comm; ?>&session=<?= $session; ?>');loader();}else{}" title="Remove user by comment <?= $comm; ?>">  <i class="fa fa-trash"></i> <?= $_by_comment ?></button>
+  <button class="btn bg-red" onclick="mikhmonConfirmDelete('Yakin ingin menghapus semua user dengan comment <b><?= $comm; ?></b>?', function(){ loadpage('./?remove-hotspot-user-by-comment=<?= $comm; ?>&session=<?= $session; ?>'); loader(); })" title="Remove user by comment <?= $comm; ?>"><i class="fa fa-trash"></i> <?= $_by_comment ?></button>
     <?php ; }else if ($exp == "1"){ ?>
-  <button class="btn bg-red" onclick="if(confirm('Are you sure to delete users?')){loadpage('./?remove-hotspot-user-expired=1&session=<?= $session; ?>');loader();}else{}" title="Remove user expired">  <i class="fa fa-trash"></i> Expired Users</button>
+  <button class="btn bg-red" onclick="mikhmonConfirmDelete('Yakin ingin menghapus semua <b>Expired Users</b>?', function(){ loadpage('./?remove-hotspot-user-expired=1&session=<?= $session; ?>'); loader(); })" title="Remove user expired"><i class="fa fa-trash"></i> Expired Users</button>
       <?php } ?>
   <script>
     function printV(a,b){
@@ -218,7 +218,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 
   echo "<tr>";
   ?>
-  <td style='text-align:center;'>  <i class='fa fa-minus-square text-danger pointer' onclick="if(confirm('Are you sure to delete username (<?= $uname; ?>)?')){loadpage('./?remove-hotspot-user=<?= $uid; ?>&session=<?= $session; ?>')}else{}" title='Remove <?= $uname; ?>'></i>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp
+  <td style='text-align:center;'>  <i class='fa fa-minus-square text-danger pointer' onclick="mikhmonConfirmDelete('Yakin ingin menghapus user <b><?= $uname; ?></b>?', function(){ loadpage('./?remove-hotspot-user=<?= $uid; ?>&session=<?= $session; ?>'); })" title='Remove <?= $uname; ?>'></i>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp
   <?php
   if ($udisabled == "true") {
     $uriprocess = "'./?enable-hotspot-user=" . $uid . "&session=" . $session."'";

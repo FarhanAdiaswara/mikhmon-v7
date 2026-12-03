@@ -44,14 +44,7 @@ if (!isset($_SESSION["mikhmon"])) {
 }
 ?>
 
-<div class="mkh-modal-overlay hidden fixed inset-0 z-[99999] bg-slate-950/60 backdrop-blur-sm items-center justify-center p-4">
-	<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center">
-		<div class="mkh-modal-icon text-4xl mb-3"></div>
-		<div class="mkh-modal-title text-base font-bold text-slate-900 dark:text-white mb-2"></div>
-		<div class="mkh-modal-msg text-sm text-slate-600 dark:text-slate-300 mb-5 leading-relaxed"></div>
-		<div class="mkh-modal-btns flex gap-2.5 justify-center"></div>
-	</div>
-</div>
+
 <div class="row">
 	<div class="col-12">
 		<div class="card">
@@ -119,7 +112,7 @@ if (!isset($_SESSION["mikhmon"])) {
 								echo "<tr>";
 							?>
 								<td style='text-align:center;'><i class='fa fa-minus-square text-danger pointer'
-										onclick="if(confirm('Are you sure to delete profile (<?= $pname; ?>)?')){loadpage('./?remove-user-profile=<?= $pid; ?>&pname=<?= $pname ?>&session=<?= $session; ?>')}else{}"
+										onclick="confirmDeleteProfile('<?= $pid; ?>', '<?= $pname; ?>', '<?= $session; ?>')"
 										title='Remove <?= $pname; ?>'></i>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp
 								<?php
 								echo "<a title='Open User by profile " . $pname . "'  href='./?hotspot=users&profile=" . $pname . "&session=" . $session . "'><i class='fa fa-users'></i></a></td>";

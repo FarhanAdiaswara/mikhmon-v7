@@ -336,7 +336,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 }
 ?>
 <tr>
-<td><i class='fa fa-minus-square text-danger pointer' onclick="if(confirm('Are you sure to delete (<?= $package; ?>)?')){loadpage('./?hotspot=list-quick-print&remove&qpid=<?= $qpid; ?>&session=<?= $session; ?>')}else{}" title='Remove <?= $package; ?>'></i>&nbsp</td>	
+<td><i class='fa fa-minus-square text-danger pointer' onclick="mikhmonConfirmDelete('Yakin ingin menghapus paket <b><?= $package; ?></b>?', function(){ loadpage('./?hotspot=list-quick-print&remove&qpid=<?= $qpid; ?>&session=<?= $session; ?>'); })" title='Remove <?= $package; ?>'></i>&nbsp</td>	
 <td><a title="Edit <?= $_package.' '. $package; ?>" href="./?hotspot=list-quick-print&qpid=<?= $qpid; ?>&session=<?= $session; ?>"><i class="fa fa-edit"></i> <?= $package; ?></a></td>
 <td><?= $server ?></td>
 <td><?= $usermode ?></td>

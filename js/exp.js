@@ -1,37 +1,95 @@
-function mikhmonAlert(type, title, msg, callback) {
-    var icons  = { success:'✅', error:'❌', info:'ℹ️', confirm:'⚠️' };
-    var colors = { success:'#10b981', error:'#f43f5e', info:'#6366f1', confirm:'#f59e0b' };
+function ensureMikhmonModal() {
+    var existing = document.querySelector('.mkh-modal-overlay');
+    if (existing) return existing;
 
-    document.querySelector('.mkh-modal-icon').innerHTML    = icons[type]  || 'ℹ️';
-    document.querySelector('.mkh-modal-title').innerText   = title;
-    document.querySelector('.mkh-modal-title').style.color = colors[type] || '';
-    document.querySelector('.mkh-modal-msg').innerHTML     = msg;
+    var overlay = document.createElement('div');
+    overlay.className = 'mkh-modal-overlay hidden fixed inset-0 z-[99999] bg-slate-950/65 backdrop-blur-sm items-center justify-center p-4';
+    overlay.innerHTML =
+        '<div class="mkh-modal-card bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center">' +
+            '<div class="mkh-modal-icon w-14 h-14 mx-auto mb-3.5 rounded-2xl flex items-center justify-center text-2xl"></div>' +
+            '<div class="mkh-modal-title text-base font-bold text-slate-900 dark:text-white mb-1.5"></div>' +
+            '<div class="mkh-modal-msg text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-6 leading-relaxed"></div>' +
+            '<div class="mkh-modal-btns flex gap-2.5 justify-center"></div>' +
+        '</div>';
 
-    var btns  = document.querySelector('.mkh-modal-btns');
+    overlay.addEventListener('click', function(e) {
+        if (e.target === overlay) mikhmonModalClose();
+    });
+
+    document.body.appendChild(overlay);
+    return overlay;
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') mikhmonModalClose();
+});
+
+function mikhmonAlert(type, title, msg, callback, confirmLabel) {
+    var modal = ensureMikhmonModal();
+    var config = {
+        success: {
+            icon: '<i class="fa fa-check-circle"></i>',
+            badge: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-500 border border-emerald-200/70 dark:border-emerald-500/20',
+            btnClass: 'btn bg-success px-5 py-2'
+        },
+        error: {
+            icon: '<i class="fa fa-times-circle"></i>',
+            badge: 'bg-rose-50 dark:bg-rose-500/15 text-rose-500 border border-rose-200/70 dark:border-rose-500/20',
+            btnClass: 'btn bg-danger px-5 py-2'
+        },
+        info: {
+            icon: '<i class="fa fa-info-circle"></i>',
+            badge: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-500 border border-indigo-200/70 dark:border-indigo-500/20',
+            btnClass: 'btn bg-primary px-5 py-2'
+        },
+        confirm: {
+            icon: '<i class="fa fa-exclamation-triangle"></i>',
+            badge: 'bg-amber-50 dark:bg-amber-500/15 text-amber-500 border border-amber-200/70 dark:border-amber-500/20',
+            btnClass: 'btn bg-primary px-5 py-2'
+        },
+        danger: {
+            icon: '<i class="fa fa-trash"></i>',
+            badge: 'bg-rose-50 dark:bg-rose-500/15 text-rose-500 border border-rose-200/70 dark:border-rose-500/20',
+            btnClass: 'btn bg-danger px-5 py-2'
+        }
+    };
+
+    var style = config[type] || config.info;
+    var iconEl = modal.querySelector('.mkh-modal-icon');
+    iconEl.className = 'mkh-modal-icon w-14 h-14 mx-auto mb-3.5 rounded-2xl flex items-center justify-center text-2xl ' + style.badge;
+    iconEl.innerHTML = style.icon;
+
+    modal.querySelector('.mkh-modal-title').innerText = title;
+    modal.querySelector('.mkh-modal-msg').innerHTML = msg;
+
+    var btns = modal.querySelector('.mkh-modal-btns');
     btns.innerHTML = '';
 
-    var modal = document.querySelector('.mkh-modal-overlay');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
 
-    if (type === 'confirm') {
-        var btnYes       = document.createElement('button');
-        btnYes.innerText = 'Ya';
-        btnYes.className = 'btn bg-primary px-4 py-2';
-        btnYes.onclick   = function() { mikhmonModalClose(); if (callback) callback(true); };
+    if (type === 'confirm' || type === 'danger') {
+        var btnNo = document.createElement('button');
+        btnNo.type = 'button';
+        btnNo.innerHTML = '<i class="fa fa-times"></i> Batal';
+        btnNo.className = 'btn bg-secondary px-5 py-2';
+        btnNo.onclick = function() { mikhmonModalClose(); if (callback) callback(false); };
 
-        var btnNo        = document.createElement('button');
-        btnNo.innerText  = 'Batal';
-        btnNo.className  = 'btn bg-secondary px-4 py-2';
-        btnNo.onclick    = function() { mikhmonModalClose(); if (callback) callback(false); };
+        var btnYes = document.createElement('button');
+        btnYes.type = 'button';
+        var label = confirmLabel || (type === 'danger' ? '<i class="fa fa-trash"></i> Hapus' : '<i class="fa fa-check"></i> Ya');
+        btnYes.innerHTML = label;
+        btnYes.className = style.btnClass;
+        btnYes.onclick = function() { mikhmonModalClose(); if (callback) callback(true); };
 
-        btns.appendChild(btnYes);
         btns.appendChild(btnNo);
+        btns.appendChild(btnYes);
     } else {
-        var btnOk        = document.createElement('button');
-        btnOk.innerText  = 'OK';
-        btnOk.className  = 'btn bg-primary px-4 py-2';
-        btnOk.onclick    = function() { mikhmonModalClose(); if (callback) callback(); };
+        var btnOk = document.createElement('button');
+        btnOk.type = 'button';
+        btnOk.innerText = 'OK';
+        btnOk.className = style.btnClass;
+        btnOk.onclick = function() { mikhmonModalClose(); if (callback) callback(); };
         btns.appendChild(btnOk);
     }
 }
@@ -44,8 +102,14 @@ function mikhmonModalClose() {
     }
 }
 
+function mikhmonConfirmDelete(msg, onConfirm) {
+    mikhmonAlert('danger', 'Konfirmasi Hapus', msg, function(ok) {
+        if (ok && typeof onConfirm === 'function') onConfirm();
+    });
+}
+
 function setExpireMonitor(sessionName) {
-    mikhmonAlert('confirm', 'Set Expire Monitor', 'Aktifkan Scheduler Expire Monitor untuk semua profil?', function(ok) {
+    mikhmonAlert('confirm', 'Set Expire Monitor', 'Aktifkan Scheduler Expire Monitor (ROS 6 & ROS 7) untuk semua profil?', function(ok) {
         if (!ok) return;
 
         $.ajax({
@@ -65,8 +129,7 @@ function setExpireMonitor(sessionName) {
 }
 
 function confirmDeleteProfile(pid, pname, session) {
-    mikhmonAlert('confirm', 'Hapus Profile', 'Yakin hapus profile <b>' + pname + '</b>?', function(ok) {
-        if (!ok) return;
+    mikhmonConfirmDelete('Yakin ingin menghapus profile <b>' + pname + '</b>?', function() {
         loadpage('./?remove-user-profile=' + pid + '&pname=' + pname + '&session=' + session);
     });
 }

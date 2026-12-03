@@ -46,7 +46,7 @@ $htmlThemeClass = ($theme === 'dark') ? 'dark' : '';
 	<script src="js/jquery.min.js"></script>
 	<!-- pace -->
 	<script src="js/pace.min.js"></script>
-	<script src="./js/exp.js?v=20261203"></script>
+	<script src="./js/exp.js?v=20261203b"></script>
 </head>
 
 <body>
