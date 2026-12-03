@@ -65,12 +65,64 @@ if (isset($_POST['save'])) {
 
 <style>
 .CodeMirror {
-  border: 1px solid #2f353a;
-  height: 505px;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  height: 520px;
+  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  background: #ffffff;
+  color: #0f172a;
 }
-textarea{
-  font-size:12px;
-  border: 1px solid #2f353a;
+.CodeMirror-gutters {
+  background: #f8fafc;
+  border-right: 1px solid #e2e8f0;
+}
+.CodeMirror-linenumber {
+  color: #94a3b8;
+}
+.dark .CodeMirror {
+  background: #020617;
+  color: #e2e8f0;
+  border-color: #1e293b;
+}
+.dark .CodeMirror-gutters {
+  background: #0f172a;
+  border-right: 1px solid #1e293b;
+}
+.dark .CodeMirror-linenumber {
+  color: #64748b;
+}
+.dark .CodeMirror-cursor {
+  border-left: 2px solid #818cf8;
+}
+.dark .CodeMirror-selected,
+.dark .CodeMirror-focused .CodeMirror-selected {
+  background: rgba(99, 102, 241, 0.28);
+}
+.dark .CodeMirror-activeline-background {
+  background: rgba(30, 41, 59, 0.55);
+}
+.dark .CodeMirror-matchingtag {
+  background: rgba(99, 102, 241, 0.25);
+}
+.dark .cm-keyword { color: #c084fc; }
+.dark .cm-atom, .dark .cm-number { color: #fbbf24; }
+.dark .cm-def, .dark .cm-variable-2 { color: #38bdf8; }
+.dark .cm-variable { color: #e2e8f0; }
+.dark .cm-variable-3, .dark .cm-type { color: #2dd4bf; }
+.dark .cm-string, .dark .cm-string-2 { color: #34d399; }
+.dark .cm-comment { color: #64748b; font-style: italic; }
+.dark .cm-tag { color: #f472b6; }
+.dark .cm-attribute { color: #a5b4fc; }
+.dark .cm-meta, .dark .cm-qualifier, .dark .cm-builtin { color: #818cf8; }
+.dark .cm-bracket, .dark .cm-operator { color: #94a3b8; }
+.dark .cm-error { color: #fb7185; }
+.dark .CodeMirror-gutter-filler,
+.dark .CodeMirror-scrollbar-filler {
+  background-color: #020617;
+}
+textarea {
+  font-size: 12px;
 }
 </style>
 
@@ -148,7 +200,7 @@ textarea{
 					<h3>Variable</h3>
 				</div>
 			<div class="card-body">
-				<textarea id="var" class="bg-dark" readonly rows=39 style="width:100%" disabled>
+				<textarea id="var" class="w-full rounded-xl p-3 font-mono text-xs leading-relaxed bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800" readonly rows="34" disabled>
 	        		<?= file_get_contents('./voucher/variable.php'); ?>
 	    		</textarea>
 			</div>
