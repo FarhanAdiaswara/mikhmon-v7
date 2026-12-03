@@ -186,11 +186,13 @@ if ($action === 'sync_mikrotik') {
     'port'   => (string)$coaPort,
   ));
 
-  // 3. Enable use-radius on selected Hotspot Server Profile
+  // 3. Enable use-radius + accounting + 1m interim update on selected Hotspot Server Profile
   if ($hsProfileId !== '') {
     $API->comm('/ip/hotspot/profile/set', array(
-      '.id'        => $hsProfileId,
-      'use-radius' => 'yes',
+      '.id'                   => $hsProfileId,
+      'use-radius'            => 'yes',
+      'radius-accounting'     => 'yes',
+      'radius-interim-update' => '1m',
     ));
   }
 
@@ -306,6 +308,71 @@ if ($action === 'coa_disconnect') {
     json_out(true, 'User ' . $username . ' berhasil diputus. ' . implode('; ', $details));
   } else {
     json_out(true, 'Sesi ' . $username . ' ditandai selesai di accounting (tidak ditemukan sesi aktif di router).');
+  }
+}
+
+if ($action === 'live_accounting') {
+  $session = isset($_POST['session']) ? trim($_POST['session']) : '';
+  $view    = (isset($_POST['view']) && $_POST['view'] === 'history') ? 'history' : 'active';
+
+  $conn = radius_connect();
+  if (!$conn['ok']) {
+    json_out(false, $conn['error']);
+  }
+
+  $API = null;
+  if ($session !== '') {
+    include('../include/config.php');
+    include_once('../lib/routeros_api.class.php');
+    if (isset($data[$session])) {
+      $iphost     = explode('!', $data[$session][1])[1];
+      $userhost   = explode('@|@', $data[$session][2])[1];
+      $passwdhost = explode('#|#', $data[$session][3])[1];
+      $tmpApi = new RouterosAPI();
+      $tmpApi->debug = false;
+      if ($tmpApi->connect($iphost, $userhost, decrypt($passwdhost))) {
+        $API = $tmpApi;
+      }
+    }
+  }
+
+  try {
+    $dataAcct = radius_fetch_accounting($conn['pdo'], $API, $view);
+    if ($API !== null) {
+      $API->disconnect();
+    }
+
+    $outRows = array();
+    foreach ($dataAcct['rows'] as $r) {
+      $outRows[] = array(
+        'radacctid'          => (int)$r['radacctid'],
+        'acctsessionid'      => (string)$r['acctsessionid'],
+        'username'           => (string)$r['username'],
+        'nasipaddress'       => (string)$r['nasipaddress'],
+        'framedipaddress'    => (string)($r['framedipaddress'] ?: '-'),
+        'callingstationid'   => (string)($r['callingstationid'] ?: '-'),
+        'acctstarttime'      => (string)$r['acctstarttime'],
+        'online'             => empty($r['acctstoptime']),
+        'uptime_sec'         => (int)$r['live_uptime'],
+        'uptime_text'        => radius_format_duration($r['live_uptime']),
+        'upload_text'        => radius_format_bytes($r['live_upload']),
+        'download_text'      => radius_format_bytes($r['live_download']),
+        'terminate_cause'    => (string)($r['acctterminatecause'] ?: 'Stopped'),
+      );
+    }
+
+    json_out(true, 'OK', array(
+      'activeCount'       => $dataAcct['activeCount'],
+      'todayCount'        => $dataAcct['todayCount'],
+      'totalTrafficText'  => radius_format_bytes($dataAcct['totalTraffic']),
+      'rowCount'          => count($outRows),
+      'rows'              => $outRows,
+    ));
+  } catch (Exception $e) {
+    if ($API !== null) {
+      $API->disconnect();
+    }
+    json_out(false, $e->getMessage());
   }
 }
 

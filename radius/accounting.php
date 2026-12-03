@@ -21,27 +21,11 @@ $totalTraffic = 0;
 if ($conn['ok']) {
   $pdo = $conn['pdo'];
   try {
-    $activeCount = (int)$pdo->query('SELECT COUNT(*) FROM radacct WHERE acctstoptime IS NULL')->fetchColumn();
-    $todayCount  = (int)$pdo->query('SELECT COUNT(*) FROM radacct WHERE DATE(acctstarttime) = CURDATE()')->fetchColumn();
-    $trafficRow  = $pdo->query('SELECT COALESCE(SUM(acctinputoctets + acctoutputoctets), 0) AS total_bytes FROM radacct WHERE DATE(acctstarttime) = CURDATE()')->fetch();
-    $totalTraffic = isset($trafficRow['total_bytes']) ? (float)$trafficRow['total_bytes'] : 0;
-
-    if ($view === 'active') {
-      $rows = $pdo->query('
-        SELECT radacctid, acctsessionid, username, nasipaddress, framedipaddress, callingstationid,
-               acctstarttime, acctsessiontime, acctinputoctets, acctoutputoctets, acctterminatecause
-        FROM radacct
-        WHERE acctstoptime IS NULL
-        ORDER BY acctstarttime DESC LIMIT 200
-      ')->fetchAll();
-    } else {
-      $rows = $pdo->query('
-        SELECT radacctid, acctsessionid, username, nasipaddress, framedipaddress, callingstationid,
-               acctstarttime, acctstoptime, acctsessiontime, acctinputoctets, acctoutputoctets, acctterminatecause
-        FROM radacct
-        ORDER BY acctstarttime DESC LIMIT 200
-      ')->fetchAll();
-    }
+    $acctData     = radius_fetch_accounting($pdo, isset($API) ? $API : null, $view);
+    $activeCount  = $acctData['activeCount'];
+    $todayCount   = $acctData['todayCount'];
+    $totalTraffic = $acctData['totalTraffic'];
+    $rows         = $acctData['rows'];
   } catch (Exception $e) {
     $rows = array();
   }
@@ -67,7 +51,7 @@ if ($conn['ok']) {
         <div class="flex items-center justify-between">
           <div>
             <div class="text-xs text-white/80 font-medium">Active Sessions (Online)</div>
-            <div class="text-2xl font-bold mt-1"><?= $activeCount; ?></div>
+            <div id="statActiveCount" class="text-2xl font-bold mt-1"><?= $activeCount; ?></div>
           </div>
           <i class="fa fa-wifi text-2xl text-white/70"></i>
         </div>
@@ -77,7 +61,7 @@ if ($conn['ok']) {
         <div class="flex items-center justify-between">
           <div>
             <div class="text-xs text-white/80 font-medium">Total Sesi Hari Ini</div>
-            <div class="text-2xl font-bold mt-1"><?= $todayCount; ?></div>
+            <div id="statTodayCount" class="text-2xl font-bold mt-1"><?= $todayCount; ?></div>
           </div>
           <i class="fa fa-history text-2xl text-white/70"></i>
         </div>
@@ -87,7 +71,7 @@ if ($conn['ok']) {
         <div class="flex items-center justify-between">
           <div>
             <div class="text-xs text-white/80 font-medium">Total Traffic Hari Ini</div>
-            <div class="text-2xl font-bold mt-1"><?= radius_format_bytes($totalTraffic); ?></div>
+            <div id="statTotalTraffic" class="text-2xl font-bold mt-1"><?= radius_format_bytes($totalTraffic); ?></div>
           </div>
           <i class="fa fa-exchange text-2xl text-white/70"></i>
         </div>
@@ -97,11 +81,16 @@ if ($conn['ok']) {
     <!-- Table Card -->
     <div class="card mb-0">
       <div class="card-header">
-        <h3><i class="fa fa-list-alt"></i> RADIUS <?= $view === 'active' ? 'Active Sessions' : 'Accounting History'; ?> (<?= count($rows); ?>)</h3>
-        <div class="flex items-center gap-2">
+        <h3><i class="fa fa-list-alt"></i> RADIUS <?= $view === 'active' ? 'Active Sessions' : 'Accounting History'; ?> (<span id="acctRowCount"><?= count($rows); ?></span>)</h3>
+        <div class="flex flex-wrap items-center gap-2">
           <a href="./?radius=accounting&view=active&session=<?= $session; ?>" class="btn <?= $view === 'active' ? 'bg-primary' : 'bg-secondary'; ?>"><i class="fa fa-circle text-emerald-400"></i> Online</a>
           <a href="./?radius=accounting&view=history&session=<?= $session; ?>" class="btn <?= $view === 'history' ? 'bg-primary' : 'bg-secondary'; ?>"><i class="fa fa-history"></i> Riwayat</a>
-          <button type="button" onclick="location.reload()" class="btn bg-secondary" title="Reload"><i class="fa fa-refresh"></i></button>
+          <?php if ($view === 'active') { ?>
+            <button type="button" id="btnAutoRefresh" onclick="toggleAutoRefresh()" class="btn bg-success" title="Toggle Auto Refresh 5 detik">
+              <i class="fa fa-bolt"></i> Auto 5s
+            </button>
+          <?php } ?>
+          <button type="button" onclick="refreshLiveAccounting(true)" class="btn bg-secondary" title="Reload"><i id="iconReloadAcct" class="fa fa-refresh"></i></button>
         </div>
       </div>
       <div class="card-body space-y-3">
@@ -127,11 +116,16 @@ if ($conn['ok']) {
                 <th>Status</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="acctTableBody">
               <?php if (count($rows) === 0) { ?>
                 <tr><td colspan="<?= $view === 'active' ? 10 : 9; ?>" class="text-center py-6 text-slate-400">Belum ada data sesi RADIUS.</td></tr>
               <?php } else {
-                foreach ($rows as $r) { ?>
+                foreach ($rows as $r) {
+                  $isOnline = empty($r['acctstoptime']);
+                  $uSec     = isset($r['live_uptime']) ? (int)$r['live_uptime'] : (int)$r['acctsessiontime'];
+                  $upBytes  = isset($r['live_upload']) ? (float)$r['live_upload'] : (float)$r['acctinputoctets'];
+                  $dnBytes  = isset($r['live_download']) ? (float)$r['live_download'] : (float)$r['acctoutputoctets'];
+                ?>
                   <tr>
                     <?php if ($view === 'active') { ?>
                       <td class="text-center">
@@ -146,11 +140,11 @@ if ($conn['ok']) {
                     <td class="font-mono"><?= htmlspecialchars($r['framedipaddress'] ?: '-'); ?></td>
                     <td class="font-mono"><?= htmlspecialchars($r['callingstationid'] ?: '-'); ?></td>
                     <td><?= htmlspecialchars($r['acctstarttime']); ?></td>
-                    <td><?= radius_format_duration($r['acctsessiontime']); ?></td>
-                    <td class="text-right"><?= radius_format_bytes($r['acctinputoctets']); ?></td>
-                    <td class="text-right"><?= radius_format_bytes($r['acctoutputoctets']); ?></td>
+                    <td class="font-mono"<?= $isOnline ? ' data-live-uptime="' . $uSec . '"' : ''; ?>><?= radius_format_duration($uSec); ?></td>
+                    <td class="text-right font-mono"><?= radius_format_bytes($upBytes); ?></td>
+                    <td class="text-right font-mono"><?= radius_format_bytes($dnBytes); ?></td>
                     <td>
-                      <?php if (empty($r['acctstoptime'])) { ?>
+                      <?php if ($isOnline) { ?>
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Online</span>
                       <?php } else { ?>
                         <span class="text-xs text-slate-500 dark:text-slate-400"><?= htmlspecialchars($r['acctterminatecause'] ?: 'Stopped'); ?></span>
@@ -168,13 +162,143 @@ if ($conn['ok']) {
 </div>
 
 <script>
-  $(document).ready(function() {
-    $("#filterTable").on("keyup", function() {
-      var val = $(this).val().toLowerCase();
-      $("#dataTable tbody tr").filter(function() {
-        $(this).toggle($(this).text().toLowerCase().indexOf(val) > -1);
-      });
+  var acctView = <?= json_encode($view); ?>;
+  var acctSession = <?= json_encode($session); ?>;
+  var acctAutoRefresh = (acctView === 'active');
+  var acctLoading = false;
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatDurationJS(sec) {
+    sec = parseInt(sec, 10) || 0;
+    if (sec <= 0) return '0s';
+    var d = Math.floor(sec / 86400);
+    var h = Math.floor((sec % 86400) / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    var parts = [];
+    if (d > 0) parts.push(d + 'd');
+    if (h > 0) parts.push(h + 'h');
+    if (m > 0) parts.push(m + 'm');
+    if (s > 0 || parts.length === 0) parts.push(s + 's');
+    return parts.join(' ');
+  }
+
+  function applyAcctFilter() {
+    var val = ($("#filterTable").val() || '').toLowerCase();
+    $("#acctTableBody tr").each(function() {
+      $(this).toggle($(this).text().toLowerCase().indexOf(val) > -1);
     });
+  }
+
+  function renderAcctRows(rows) {
+    var tbody = document.getElementById('acctTableBody');
+    if (!tbody) return;
+    if (!rows || rows.length === 0) {
+      var span = (acctView === 'active') ? 10 : 9;
+      tbody.innerHTML = '<tr><td colspan="' + span + '" class="text-center py-6 text-slate-400">Belum ada data sesi RADIUS.</td></tr>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      html += '<tr>';
+      if (acctView === 'active') {
+        html += '<td class="text-center">'
+          + '<button type="button" class="btn bg-danger px-2.5 py-1" title="CoA Disconnect" '
+          + 'onclick="disconnectRadiusUser(\'' + escHtml(r.username) + '\',\'' + escHtml(r.framedipaddress) + '\',\'' + escHtml(r.nasipaddress) + '\',\'' + escHtml(r.acctsessionid) + '\')">'
+          + '<i class="fa fa-plug"></i> Kick</button></td>';
+      }
+      html += '<td class="font-mono font-semibold">' + escHtml(r.username) + '</td>';
+      html += '<td class="font-mono">' + escHtml(r.nasipaddress) + '</td>';
+      html += '<td class="font-mono">' + escHtml(r.framedipaddress) + '</td>';
+      html += '<td class="font-mono">' + escHtml(r.callingstationid) + '</td>';
+      html += '<td>' + escHtml(r.acctstarttime) + '</td>';
+      html += '<td class="font-mono"' + (r.online ? ' data-live-uptime="' + r.uptime_sec + '"' : '') + '>' + escHtml(r.uptime_text) + '</td>';
+      html += '<td class="text-right font-mono">' + escHtml(r.upload_text) + '</td>';
+      html += '<td class="text-right font-mono">' + escHtml(r.download_text) + '</td>';
+      html += '<td>';
+      if (r.online) {
+        html += '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Online</span>';
+      } else {
+        html += '<span class="text-xs text-slate-500 dark:text-slate-400">' + escHtml(r.terminate_cause) + '</span>';
+      }
+      html += '</td></tr>';
+    }
+    tbody.innerHTML = html;
+    applyAcctFilter();
+  }
+
+  function refreshLiveAccounting(manual) {
+    if (acctLoading) return;
+    acctLoading = true;
+    var icon = document.getElementById('iconReloadAcct');
+    if (icon && manual) icon.classList.add('fa-spin');
+
+    $.post('./radius/action.php', {
+      action: 'live_accounting',
+      view: acctView,
+      session: acctSession
+    }, function(res) {
+      if (res && res.ok) {
+        var elA = document.getElementById('statActiveCount');
+        var elT = document.getElementById('statTodayCount');
+        var elB = document.getElementById('statTotalTraffic');
+        var elC = document.getElementById('acctRowCount');
+        if (elA) elA.textContent = res.activeCount;
+        if (elT) elT.textContent = res.todayCount;
+        if (elB) elB.textContent = res.totalTrafficText;
+        if (elC) elC.textContent = res.rowCount;
+        renderAcctRows(res.rows);
+      }
+    }, 'json').always(function() {
+      acctLoading = false;
+      if (icon) icon.classList.remove('fa-spin');
+    });
+  }
+
+  function toggleAutoRefresh() {
+    acctAutoRefresh = !acctAutoRefresh;
+    var btn = document.getElementById('btnAutoRefresh');
+    if (!btn) return;
+    if (acctAutoRefresh) {
+      btn.className = 'btn bg-success';
+      btn.innerHTML = '<i class="fa fa-bolt"></i> Auto 5s';
+      refreshLiveAccounting(true);
+    } else {
+      btn.className = 'btn bg-secondary';
+      btn.innerHTML = '<i class="fa fa-pause"></i> Auto Off';
+    }
+  }
+
+  $(document).ready(function() {
+    $("#filterTable").on("keyup", applyAcctFilter);
+
+    // Live 1-second uptime ticker for online rows
+    setInterval(function() {
+      document.querySelectorAll('[data-live-uptime]').forEach(function(el) {
+        var sec = parseInt(el.getAttribute('data-live-uptime'), 10) || 0;
+        sec += 1;
+        el.setAttribute('data-live-uptime', String(sec));
+        el.textContent = formatDurationJS(sec);
+      });
+    }, 1000);
+
+    // Live 5-second traffic & session refresh on Online view
+    if (acctView === 'active') {
+      setInterval(function() {
+        if (acctAutoRefresh && document.visibilityState === 'visible') {
+          refreshLiveAccounting(false);
+        }
+      }, 5000);
+    }
   });
 
   function disconnectRadiusUser(username, framedip, nasip, acctsessionid) {
@@ -185,10 +309,10 @@ if ($conn['ok']) {
         framedip: framedip,
         nasip: nasip,
         acctsessionid: acctsessionid,
-        session: '<?= htmlspecialchars($session); ?>'
+        session: acctSession
       }, function(res) {
         mikhmonAlert(res.ok ? 'success' : 'error', 'Disconnect RADIUS', res.message, function() {
-          location.reload();
+          refreshLiveAccounting(true);
         });
       }, 'json');
     });

@@ -170,6 +170,10 @@ if (!function_exists('radius_config_path')) {
     if (ctype_digit($str)) {
       return (int)$str;
     }
+    // Support HH:MM:SS format
+    if (preg_match('/^(\d+):(\d{1,2}):(\d{1,2})$/', $str, $hm)) {
+      return ((int)$hm[1] * 3600) + ((int)$hm[2] * 60) + (int)$hm[3];
+    }
     $total = 0;
     if (preg_match_all('/(\d+)\s*([wdhms])/', $str, $matches, PREG_SET_ORDER)) {
       foreach ($matches as $m) {
@@ -236,6 +240,124 @@ if (!function_exists('radius_config_path')) {
       'installed'  => $installed,
       'active'     => ($activeOut === 'active'),
       'sudo_ready' => ($sudoCheck !== '' || (function_exists('posix_geteuid') && posix_geteuid() === 0)),
+    );
+  }
+
+  /**
+   * Fetch RADIUS accounting summary & rows, enriched with live MikroTik /ip/hotspot/active
+   * bytes-in (upload), bytes-out (download), and uptime when API is available.
+   */
+  function radius_fetch_accounting($pdo, $API = null, $view = 'active')
+  {
+    $activeCount = (int)$pdo->query('SELECT COUNT(*) FROM radacct WHERE acctstoptime IS NULL')->fetchColumn();
+    $todayCount  = (int)$pdo->query('SELECT COUNT(*) FROM radacct WHERE DATE(acctstarttime) = CURDATE()')->fetchColumn();
+    $trafficRow  = $pdo->query('SELECT COALESCE(SUM(COALESCE(acctinputoctets,0) + COALESCE(acctoutputoctets,0)), 0) AS total_bytes FROM radacct WHERE DATE(acctstarttime) = CURDATE()')->fetch();
+    $totalTraffic = isset($trafficRow['total_bytes']) ? (float)$trafficRow['total_bytes'] : 0;
+
+    if ($view === 'active') {
+      $rows = $pdo->query('
+        SELECT radacctid, acctsessionid, username, nasipaddress, framedipaddress, callingstationid,
+               acctstarttime, acctstoptime, acctsessiontime,
+               GREATEST(COALESCE(acctsessiontime, 0), COALESCE(TIMESTAMPDIFF(SECOND, acctstarttime, NOW()), 0)) AS calc_uptime,
+               COALESCE(acctinputoctets, 0) AS acctinputoctets,
+               COALESCE(acctoutputoctets, 0) AS acctoutputoctets,
+               acctterminatecause
+        FROM radacct
+        WHERE acctstoptime IS NULL
+        ORDER BY acctstarttime DESC LIMIT 200
+      ')->fetchAll();
+    } else {
+      $rows = $pdo->query('
+        SELECT radacctid, acctsessionid, username, nasipaddress, framedipaddress, callingstationid,
+               acctstarttime, acctstoptime, acctsessiontime,
+               CASE
+                 WHEN acctstoptime IS NULL THEN GREATEST(COALESCE(acctsessiontime, 0), COALESCE(TIMESTAMPDIFF(SECOND, acctstarttime, NOW()), 0))
+                 ELSE COALESCE(acctsessiontime, 0)
+               END AS calc_uptime,
+               COALESCE(acctinputoctets, 0) AS acctinputoctets,
+               COALESCE(acctoutputoctets, 0) AS acctoutputoctets,
+               acctterminatecause
+        FROM radacct
+        ORDER BY acctstarttime DESC LIMIT 200
+      ')->fetchAll();
+    }
+
+    // Build live lookup map from MikroTik /ip/hotspot/active
+    $mtByUserIp  = array();
+    $mtByUserMac = array();
+    $mtByUser    = array();
+    if ($API !== null && is_object($API)) {
+      try {
+        $mtActive = $API->comm('/ip/hotspot/active/print');
+        if (is_array($mtActive)) {
+          foreach ($mtActive as $item) {
+            if (empty($item['user'])) continue;
+            $uKey   = strtolower(trim($item['user']));
+            $ipKey  = isset($item['address']) ? trim($item['address']) : '';
+            $macKey = isset($item['mac-address']) ? strtolower(trim($item['mac-address'])) : '';
+            $entry  = array(
+              'uptime_sec' => isset($item['uptime']) ? radius_validity_to_seconds($item['uptime']) : 0,
+              'bytes_in'   => isset($item['bytes-in']) ? (float)$item['bytes-in'] : 0,
+              'bytes_out'  => isset($item['bytes-out']) ? (float)$item['bytes-out'] : 0,
+              'address'    => $ipKey,
+              'mac'        => isset($item['mac-address']) ? trim($item['mac-address']) : '',
+            );
+            if ($ipKey !== '') $mtByUserIp[$uKey . '|' . $ipKey] = $entry;
+            if ($macKey !== '') $mtByUserMac[$uKey . '|' . $macKey] = $entry;
+            if (!isset($mtByUser[$uKey])) $mtByUser[$uKey] = $entry;
+          }
+        }
+      } catch (Exception $e) {
+      }
+    }
+
+    $liveTrafficDelta = 0;
+    foreach ($rows as &$r) {
+      $isOnline = empty($r['acctstoptime']);
+      $dbUp     = (float)$r['acctinputoctets'];
+      $dbDown   = (float)$r['acctoutputoctets'];
+      $uptime   = (int)$r['calc_uptime'];
+      $up       = $dbUp;
+      $down     = $dbDown;
+
+      if ($isOnline) {
+        $uKey   = strtolower(trim($r['username']));
+        $ipKey  = trim((string)$r['framedipaddress']);
+        $macKey = strtolower(trim((string)$r['callingstationid']));
+        $live   = null;
+        if ($ipKey !== '' && isset($mtByUserIp[$uKey . '|' . $ipKey])) {
+          $live = $mtByUserIp[$uKey . '|' . $ipKey];
+        } elseif ($macKey !== '' && isset($mtByUserMac[$uKey . '|' . $macKey])) {
+          $live = $mtByUserMac[$uKey . '|' . $macKey];
+        } elseif (isset($mtByUser[$uKey])) {
+          $live = $mtByUser[$uKey];
+        }
+
+        if ($live !== null) {
+          if ($live['uptime_sec'] > 0) $uptime = $live['uptime_sec'];
+          if ($live['bytes_in'] > $up) $up = $live['bytes_in'];
+          if ($live['bytes_out'] > $down) $down = $live['bytes_out'];
+          if (empty($r['framedipaddress']) && $live['address'] !== '') {
+            $r['framedipaddress'] = $live['address'];
+          }
+          if (empty($r['callingstationid']) && $live['mac'] !== '') {
+            $r['callingstationid'] = $live['mac'];
+          }
+          $liveTrafficDelta += max(0, $up - $dbUp) + max(0, $down - $dbDown);
+        }
+      }
+
+      $r['live_uptime']   = max(0, $uptime);
+      $r['live_upload']   = $up;
+      $r['live_download'] = $down;
+    }
+    unset($r);
+
+    return array(
+      'activeCount'  => $activeCount,
+      'todayCount'   => $todayCount,
+      'totalTraffic' => $totalTraffic + $liveTrafficDelta,
+      'rows'         => $rows,
     );
   }
 }

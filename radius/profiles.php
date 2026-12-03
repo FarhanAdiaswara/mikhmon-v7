@@ -70,6 +70,10 @@ if ($conn['ok']) {
               ->execute(array($gname, 'Session-Timeout', ':=', (string)$sec));
         }
 
+        // Interim Accounting Interval (60s) so MikroTik continuously updates radacct uptime/upload/download
+        $pdo->prepare('INSERT INTO radgroupreply (groupname, attribute, op, value) VALUES (?, ?, ?, ?)')
+            ->execute(array($gname, 'Acct-Interim-Interval', ':=', '60'));
+
         // Save metadata
         $st = $pdo->prepare('
           INSERT INTO mikhmon_profiles (groupname, mikrotik_group, rate_limit, validity, shared_users, price, selling_price, description)
