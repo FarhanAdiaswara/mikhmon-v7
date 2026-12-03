@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS mikhmon_profiles (
   mikrotik_group VARCHAR(64) DEFAULT '',
   rate_limit VARCHAR(128) DEFAULT '',
   validity VARCHAR(32) DEFAULT '',
+  expire_mode VARCHAR(16) DEFAULT 'rem',
   shared_users INT DEFAULT 1,
   price DECIMAL(12,2) DEFAULT 0,
   selling_price DECIMAL(12,2) DEFAULT 0,
@@ -211,6 +212,10 @@ PHP
 
 chown www-data:www-data "${APP_DIR}/include/radius_config.php" 2>/dev/null || true
 chmod 640 "${APP_DIR}/include/radius_config.php" 2>/dev/null || true
+
+if [[ -f "${APP_DIR}/scripts/setup-expire-cron.sh" ]]; then
+  bash "${APP_DIR}/scripts/setup-expire-cron.sh" || true
+fi
 
 systemctl enable freeradius
 systemctl restart freeradius

@@ -39,7 +39,7 @@ $htmlThemeClass = ($theme === 'dark') ? 'dark' : '';
 	<!-- Font Awesome -->
 	<link rel="stylesheet" type="text/css" href="css/font-awesome/css/font-awesome.min.css" />
 	<!-- Tailwind Compiled UI (Offline) -->
-	<link rel="stylesheet" href="css/tailwind.min.css?v=20261203f">
+	<link rel="stylesheet" href="css/tailwind.min.css?v=20261203g">
 	<!-- favicon -->
 	<link rel="icon" href="./img/favicon.png" />
 	<!-- jQuery -->

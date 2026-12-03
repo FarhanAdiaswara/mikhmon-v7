@@ -162,6 +162,18 @@ if ($conn['ok']) {
     }
   }
 
+  // Auto-process expired users & set wall-clock Expiration on logged-in users
+  $expResult = radius_process_expired_users($pdo, true);
+  if (isset($_GET['run_expire']) && $_GET['run_expire'] === '1' && $msg === '') {
+    if ($expResult['removed'] > 0) {
+      $msg = 'Pembersihan selesai: <b>' . $expResult['removed'] . '</b> user expired otomatis dihapus.';
+    } else {
+      $msg = 'Tidak ada user expired saat ini.' . ($expResult['marked'] > 0 ? ' (' . $expResult['marked'] . ' user aktif ditandai waktu expired-nya.)' : '');
+    }
+    $msgType = 'success';
+  }
+
+  $svcInfo = radius_check_service();
   $profiles = array();
   $commentBatches = array();
   $users = array();
@@ -169,13 +181,23 @@ if ($conn['ok']) {
   $filterComm = isset($_GET['comment']) ? trim($_GET['comment']) : '';
 
   try {
-    $profiles = $pdo->query('SELECT groupname FROM mikhmon_profiles ORDER BY groupname ASC')->fetchAll();
+    $profiles = $pdo->query('SELECT groupname, validity, expire_mode FROM mikhmon_profiles ORDER BY groupname ASC')->fetchAll();
 
     // Load voucher metadata independently (avoids any cross-table collation conflicts)
     $metaRows = $pdo->query('SELECT id, username, comment, mode FROM mikhmon_rad_vouchers ORDER BY id DESC')->fetchAll();
     $metaByUser = array();
     foreach ($metaRows as $mr) {
       $metaByUser[$mr['username']] = $mr;
+    }
+
+    // Load Expiration & first-login info for Status / Expire column
+    $expAttrByUser = array();
+    foreach ($pdo->query("SELECT username, value FROM radcheck WHERE attribute = 'Expiration'")->fetchAll() as $er) {
+      $expAttrByUser[$er['username']] = $er['value'];
+    }
+    $firstLoginByUser = array();
+    foreach ($pdo->query("SELECT username, MIN(acctstarttime) AS first_login FROM radacct WHERE acctstarttime IS NOT NULL GROUP BY username")->fetchAll() as $fl) {
+      $firstLoginByUser[$fl['username']] = $fl['first_login'];
     }
 
     // Load FreeRADIUS users + group (both tables come from FreeRADIUS schema)
@@ -233,8 +255,10 @@ if ($conn['ok']) {
 
     foreach ($allUsers as $uRow) {
       $uk = $uRow['username'];
-      $uRow['comment'] = isset($metaByUser[$uk]) ? $metaByUser[$uk]['comment'] : '';
-      $uRow['mode']    = isset($metaByUser[$uk]) ? $metaByUser[$uk]['mode'] : '';
+      $uRow['comment']     = isset($metaByUser[$uk]) ? $metaByUser[$uk]['comment'] : '';
+      $uRow['mode']        = isset($metaByUser[$uk]) ? $metaByUser[$uk]['mode'] : '';
+      $uRow['expiration']  = isset($expAttrByUser[$uk]) ? $expAttrByUser[$uk] : '';
+      $uRow['first_login'] = isset($firstLoginByUser[$uk]) ? $firstLoginByUser[$uk] : '';
       if ($filterComm !== '' && $uRow['comment'] !== $filterComm) {
         continue;
       }
@@ -246,6 +270,7 @@ if ($conn['ok']) {
     $msgType = 'error';
   }
 } else {
+  $svcInfo = radius_check_service();
   $profiles = array();
   $commentBatches = array();
   $users = array();
@@ -283,6 +308,15 @@ if ($conn['ok']) {
             <button type="button" onclick="window.open('./radius/print.php?user=<?= urlencode($lastSingleUser); ?>&qr=yes&session=<?= $session; ?>','_blank','width=320,height=550')" class="btn bg-info"><i class="fa fa-qrcode"></i> Print QR</button>
           </div>
         <?php } ?>
+      </div>
+    <?php } ?>
+
+    <?php if (!empty($svcInfo['is_linux']) && empty($svcInfo['expire_cron'])) { ?>
+      <div class="px-4 py-2.5 rounded-xl text-xs border bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <i class="fa fa-clock-o mr-1"></i> <b>Cron Auto-Remove (1 menit) belum aktif di Ubuntu.</b> Jalankan sekali di SSH agar user expired otomatis terhapus 24 jam meski web ditutup:
+          <code class="ml-1 px-2 py-0.5 rounded bg-slate-900 text-amber-300 font-mono">sudo bash <?= htmlspecialchars(dirname(__DIR__)); ?>/scripts/setup-expire-cron.sh</code>
+        </div>
       </div>
     <?php } ?>
 
@@ -326,6 +360,7 @@ if ($conn['ok']) {
             <button type="button" class="btn bg-primary" title="Print Template Small (wajib pilih Comment)" onclick="printRadiusV('small','yes')"><i class="fa fa-print"></i> Small</button>
             <button type="button" class="btn bg-secondary" title="Print Template Thermal 58mm (wajib pilih Comment)" onclick="printRadiusV('thermal','yes')"><i class="fa fa-ticket"></i> Thermal</button>
             <button type="button" class="btn bg-secondary" onclick="exportRadiusCSV()"><i class="fa fa-download"></i> CSV</button>
+            <a href="./?radius=users&run_expire=1&session=<?= $session; ?>" class="btn bg-warning" title="Cek & hapus user RADIUS yang sudah melewati masa aktif"><i class="fa fa-clock-o"></i> Cek Expired</a>
             <?php if ($filterComm !== '') { ?>
               <button type="button" class="btn bg-danger" onclick="mikhmonConfirmDelete('Yakin ingin menghapus semua user RADIUS pada batch <b><?= htmlspecialchars($filterComm); ?></b>?', function(){ window.location='./?radius=users&del_comment=<?= urlencode($filterComm); ?>&session=<?= $session; ?>'; })">
                 <i class="fa fa-trash"></i> Hapus Batch
@@ -344,12 +379,13 @@ if ($conn['ok']) {
                 <th class="text-center w-20">Print</th>
                 <th>Password</th>
                 <th>Profile</th>
+                <th>Status / Expire</th>
                 <th>Comment</th>
               </tr>
             </thead>
             <tbody>
               <?php if (count($users) === 0) { ?>
-                <tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada user RADIUS. Klik <b>Tambah User</b> atau <b>Generate Voucher</b>.</td></tr>
+                <tr><td colspan="8" class="text-center py-8 text-slate-400">Belum ada user RADIUS. Klik <b>Tambah User</b> atau <b>Generate Voucher</b>.</td></tr>
               <?php } else {
                 $no = 1;
                 foreach ($users as $u) { ?>
@@ -376,6 +412,17 @@ if ($conn['ok']) {
                         <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"><?= htmlspecialchars($u['groupname']); ?></span>
                       <?php } else { ?>
                         <span class="text-slate-400">-</span>
+                      <?php } ?>
+                    </td>
+                    <td>
+                      <?php if (!empty($u['expiration'])) { ?>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300" title="Login pertama: <?= htmlspecialchars($u['first_login']); ?>">
+                          Exp: <?= htmlspecialchars($u['expiration']); ?>
+                        </span>
+                      <?php } elseif (!empty($u['first_login'])) { ?>
+                        <span class="text-xs text-emerald-600 dark:text-emerald-400">Aktif (<?= htmlspecialchars($u['first_login']); ?>)</span>
+                      <?php } else { ?>
+                        <span class="text-xs text-slate-400">Belum dipakai</span>
                       <?php } ?>
                     </td>
                     <td>
@@ -584,15 +631,16 @@ if ($conn['ok']) {
   }
 
   function exportRadiusCSV() {
-    var csv = ['Username,Password,Profile,Comment'];
+    var csv = ['Username,Password,Profile,Expire,Comment'];
     $('#dataTable tbody tr:visible').each(function() {
       var cols = $(this).find('td');
-      if (cols.length >= 7) {
+      if (cols.length >= 8) {
         csv.push([
           '"' + $(cols[2]).text().trim().replace(/"/g, '""') + '"',
           '"' + $(cols[4]).text().trim().replace(/"/g, '""') + '"',
           '"' + $(cols[5]).text().trim().replace(/"/g, '""') + '"',
-          '"' + $(cols[6]).text().trim().replace(/"/g, '""') + '"'
+          '"' + $(cols[6]).text().trim().replace(/"/g, '""') + '"',
+          '"' + $(cols[7]).text().trim().replace(/"/g, '""') + '"'
         ].join(','));
       }
     });

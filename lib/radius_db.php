@@ -120,6 +120,7 @@ if (!function_exists('radius_config_path')) {
         mikrotik_group VARCHAR(64) DEFAULT '',
         rate_limit VARCHAR(128) DEFAULT '',
         validity VARCHAR(32) DEFAULT '',
+        expire_mode VARCHAR(16) DEFAULT 'rem',
         shared_users INT DEFAULT 1,
         price DECIMAL(12,2) DEFAULT 0,
         selling_price DECIMAL(12,2) DEFAULT 0,
@@ -128,10 +129,14 @@ if (!function_exists('radius_config_path')) {
       ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collate}
     ");
 
-    // Auto-migrate existing installations missing mikrotik_group column
+    // Auto-migrate existing installations missing mikrotik_group or expire_mode columns
     $col = $pdo->query("SHOW COLUMNS FROM mikhmon_profiles LIKE 'mikrotik_group'")->fetchAll();
     if (count($col) === 0) {
       $pdo->exec("ALTER TABLE mikhmon_profiles ADD COLUMN mikrotik_group VARCHAR(64) DEFAULT '' AFTER groupname");
+    }
+    $colExp = $pdo->query("SHOW COLUMNS FROM mikhmon_profiles LIKE 'expire_mode'")->fetchAll();
+    if (count($colExp) === 0) {
+      $pdo->exec("ALTER TABLE mikhmon_profiles ADD COLUMN expire_mode VARCHAR(16) DEFAULT 'rem' AFTER validity");
     }
 
     // Companion table for RADIUS voucher batch comments & print mode
@@ -226,7 +231,7 @@ if (!function_exists('radius_config_path')) {
   function radius_check_service()
   {
     if (!radius_is_linux()) {
-      return array('os' => PHP_OS, 'is_linux' => false, 'installed' => false, 'active' => false, 'sudo_ready' => false);
+      return array('os' => PHP_OS, 'is_linux' => false, 'installed' => false, 'active' => false, 'sudo_ready' => false, 'expire_cron' => false);
     }
     $installed = trim((string)@shell_exec('which freeradius 2>/dev/null')) !== '' || file_exists('/etc/freeradius/3.0/radiusd.conf');
     $activeOut = trim((string)@shell_exec('systemctl is-active freeradius 2>/dev/null'));
@@ -235,11 +240,161 @@ if (!function_exists('radius_config_path')) {
     }
     $sudoCheck = trim((string)@shell_exec('sudo -n -l 2>/dev/null | grep -i "install-radius.sh"'));
     return array(
-      'os'         => PHP_OS,
-      'is_linux'   => true,
-      'installed'  => $installed,
-      'active'     => ($activeOut === 'active'),
-      'sudo_ready' => ($sudoCheck !== '' || (function_exists('posix_geteuid') && posix_geteuid() === 0)),
+      'os'          => PHP_OS,
+      'is_linux'    => true,
+      'installed'   => $installed,
+      'active'      => ($activeOut === 'active'),
+      'sudo_ready'  => ($sudoCheck !== '' || (function_exists('posix_geteuid') && posix_geteuid() === 0)),
+      'expire_cron' => file_exists('/etc/cron.d/mikhmon-radius-expire'),
+    );
+  }
+
+  /**
+   * Process FreeRADIUS wall-clock expiration & auto-remove for profiles with expire_mode = 'rem'.
+   * - Sets FreeRADIUS `Expiration` check attribute on users who have logged in at least once
+   *   so FreeRADIUS enforces exact wall-clock cutoff (first_login + validity) across reconnects.
+   * - Removes expired users from radcheck, radreply, radusergroup, mikhmon_rad_vouchers
+   *   (while preserving radacct history) and sends CoA Disconnect if still online.
+   */
+  function radius_process_expired_users($pdo, $runCoa = true)
+  {
+    $removedUsers = array();
+    $markedCount  = 0;
+
+    try {
+      radius_ensure_meta_table($pdo);
+
+      // Load profiles with expire_mode = 'rem' and non-empty validity
+      $profRows = $pdo->query("SELECT groupname, validity, expire_mode FROM mikhmon_profiles WHERE expire_mode = 'rem' AND validity <> ''")->fetchAll();
+      if (count($profRows) === 0) {
+        return array('removed' => 0, 'marked' => 0, 'removed_users' => array());
+      }
+
+      $validSecByProf = array();
+      foreach ($profRows as $pr) {
+        $sec = radius_validity_to_seconds($pr['validity']);
+        if ($sec > 0) {
+          $validSecByProf[$pr['groupname']] = $sec;
+        }
+      }
+      if (count($validSecByProf) === 0) {
+        return array('removed' => 0, 'marked' => 0, 'removed_users' => array());
+      }
+
+      // Load current users + their group from FreeRADIUS tables (same collation)
+      $userGroups = $pdo->query("
+        SELECT rc.username, rug.groupname
+        FROM radcheck rc
+        INNER JOIN radusergroup rug ON rug.username = rc.username
+        WHERE rc.attribute = 'Cleartext-Password'
+      ")->fetchAll();
+      if (count($userGroups) === 0) {
+        return array('removed' => 0, 'marked' => 0, 'removed_users' => array());
+      }
+
+      // Load existing Expiration attributes
+      $hasExpAttr = array();
+      foreach ($pdo->query("SELECT username FROM radcheck WHERE attribute = 'Expiration'")->fetchAll() as $er) {
+        $hasExpAttr[$er['username']] = true;
+      }
+
+      // Load first login time & open session state from radacct (computed in DB timezone)
+      $acctRows = $pdo->query("
+        SELECT username,
+               MIN(acctstarttime) AS first_login,
+               TIMESTAMPDIFF(SECOND, MIN(acctstarttime), NOW()) AS elapsed_sec,
+               MAX(CASE WHEN acctstoptime IS NULL THEN 1 ELSE 0 END) AS has_open
+        FROM radacct
+        WHERE acctstarttime IS NOT NULL
+        GROUP BY username
+      ")->fetchAll();
+      $acctByUser = array();
+      foreach ($acctRows as $ar) {
+        $acctByUser[$ar['username']] = $ar;
+      }
+
+      // Preload NAS secrets if CoA might be needed on Linux
+      $canCoa = $runCoa && radius_is_linux() && trim((string)@shell_exec('which radclient 2>/dev/null')) !== '';
+      $nasMap = array();
+      $cfg = null;
+      if ($canCoa) {
+        $cfg = radius_load_config();
+        try {
+          foreach ($pdo->query('SELECT nasname, secret, ports FROM nas')->fetchAll() as $nr) {
+            $nasMap[$nr['nasname']] = $nr;
+          }
+        } catch (Exception $e) {
+        }
+      }
+
+      $stExpStr = $pdo->prepare("SELECT DATE_FORMAT(TIMESTAMPADD(SECOND, ?, ?), '%d %b %Y %H:%i:%s')");
+      $stInsExp = $pdo->prepare("INSERT INTO radcheck (username, attribute, op, value) VALUES (?, 'Expiration', ':=', ?)");
+      $stOpen   = $pdo->prepare("SELECT acctsessionid, nasipaddress, framedipaddress FROM radacct WHERE username = ? AND acctstoptime IS NULL");
+      $stClose  = $pdo->prepare("UPDATE radacct SET acctstoptime = NOW(), acctterminatecause = 'Session-Timeout' WHERE username = ? AND acctstoptime IS NULL");
+      $stDelRC  = $pdo->prepare('DELETE FROM radcheck WHERE username = ?');
+      $stDelRR  = $pdo->prepare('DELETE FROM radreply WHERE username = ?');
+      $stDelRG  = $pdo->prepare('DELETE FROM radusergroup WHERE username = ?');
+      $stDelMV  = $pdo->prepare('DELETE FROM mikhmon_rad_vouchers WHERE username = ?');
+
+      $processed = array();
+      foreach ($userGroups as $ug) {
+        $uname = $ug['username'];
+        $gname = $ug['groupname'];
+        if (isset($processed[$uname])) continue;
+        if (!isset($validSecByProf[$gname])) continue;
+        if (!isset($acctByUser[$uname])) continue; // Belum pernah login
+
+        $processed[$uname] = true;
+        $validSec = $validSecByProf[$gname];
+        $acct     = $acctByUser[$uname];
+        $elapsed  = (int)$acct['elapsed_sec'];
+
+        if ($elapsed >= $validSec) {
+          // User sudah melewati batas waktu (first_login + validity) -> CoA Disconnect + Hapus user!
+          if ((int)$acct['has_open'] === 1) {
+            if ($canCoa) {
+              $stOpen->execute(array($uname));
+              foreach ($stOpen->fetchAll() as $os) {
+                $nasIp = trim((string)$os['nasipaddress']);
+                if ($nasIp === '') continue;
+                $secret  = isset($nasMap[$nasIp]['secret']) && $nasMap[$nasIp]['secret'] !== '' ? $nasMap[$nasIp]['secret'] : $cfg['default_secret'];
+                $coaPort = isset($nasMap[$nasIp]['ports']) && (int)$nasMap[$nasIp]['ports'] > 0 ? (int)$nasMap[$nasIp]['ports'] : (int)$cfg['coa_port'];
+                $attrs = 'User-Name=' . $uname;
+                if (!empty($os['framedipaddress'])) $attrs .= ',Framed-IP-Address=' . $os['framedipaddress'];
+                if (!empty($os['acctsessionid']))   $attrs .= ',Acct-Session-Id=' . $os['acctsessionid'];
+                $isRoot = (function_exists('posix_geteuid') && posix_geteuid() === 0);
+                $prefix = $isRoot ? '' : 'sudo -n ';
+                @exec('echo ' . escapeshellarg($attrs) . ' | ' . $prefix . 'radclient -r 1 -t 2 ' . escapeshellarg($nasIp . ':' . $coaPort) . ' disconnect ' . escapeshellarg($secret) . ' >/dev/null 2>&1');
+              }
+            }
+            $stClose->execute(array($uname));
+          }
+
+          $stDelRC->execute(array($uname));
+          $stDelRR->execute(array($uname));
+          $stDelRG->execute(array($uname));
+          $stDelMV->execute(array($uname));
+          $removedUsers[] = $uname;
+        } else {
+          // User sedang dalam masa aktif -> pasang atribut Expiration di radcheck agar FreeRADIUS menolak login setelah habis
+          if (!isset($hasExpAttr[$uname])) {
+            $stExpStr->execute(array($validSec, $acct['first_login']));
+            $expStr = (string)$stExpStr->fetchColumn();
+            if ($expStr !== '') {
+              $stInsExp->execute(array($uname, $expStr));
+              $hasExpAttr[$uname] = true;
+              $markedCount++;
+            }
+          }
+        }
+      }
+    } catch (Exception $e) {
+    }
+
+    return array(
+      'removed'       => count($removedUsers),
+      'marked'        => $markedCount,
+      'removed_users' => $removedUsers,
     );
   }
 

@@ -274,6 +274,9 @@ git -C "\$APP_DIR" pull --ff-only origin "${BRANCH}"
 chown -R www-data:www-data "\$APP_DIR"
 chmod -R 775 "\${APP_DIR}/include" "\${APP_DIR}/img" "\${APP_DIR}/voucher"
 chmod +x "\${APP_DIR}/scripts/"*.sh 2>/dev/null || true
+if [[ -f "\${APP_DIR}/scripts/setup-expire-cron.sh" ]]; then
+  bash "\${APP_DIR}/scripts/setup-expire-cron.sh" >/dev/null 2>&1 || true
+fi
 systemctl reload "${PHP_FPM_SVC}" || systemctl restart "${PHP_FPM_SVC}"
 systemctl reload caddy || systemctl restart caddy
 echo "[SUKSES] MIKHMON berhasil diperbarui!"
@@ -282,6 +285,9 @@ chmod +x /usr/local/bin/mikhmon-update
 
 if [[ "$SETUP_SUDOERS" == "1" && -f "${APP_DIR}/scripts/setup-sudoers.sh" ]]; then
   bash "${APP_DIR}/scripts/setup-sudoers.sh"
+fi
+if [[ -f "${APP_DIR}/scripts/setup-expire-cron.sh" ]]; then
+  bash "${APP_DIR}/scripts/setup-expire-cron.sh" || true
 fi
 
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then

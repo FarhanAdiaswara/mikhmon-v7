@@ -34,6 +34,7 @@ if ($conn['ok']) {
     $mtGroup = trim(isset($_POST['mikrotik_group']) ? $_POST['mikrotik_group'] : '');
     $rate    = trim($_POST['rate_limit']);
     $valid   = trim($_POST['validity']);
+    $expMode = (isset($_POST['expire_mode']) && $_POST['expire_mode'] === 'none') ? 'none' : 'rem';
     $shared  = max(1, (int)$_POST['shared_users']);
     $price   = (float)$_POST['price'];
     $sprice  = (float)$_POST['selling_price'];
@@ -76,18 +77,19 @@ if ($conn['ok']) {
 
         // Save metadata
         $st = $pdo->prepare('
-          INSERT INTO mikhmon_profiles (groupname, mikrotik_group, rate_limit, validity, shared_users, price, selling_price, description)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO mikhmon_profiles (groupname, mikrotik_group, rate_limit, validity, expire_mode, shared_users, price, selling_price, description)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON DUPLICATE KEY UPDATE
             mikrotik_group = VALUES(mikrotik_group),
             rate_limit = VALUES(rate_limit),
             validity = VALUES(validity),
+            expire_mode = VALUES(expire_mode),
             shared_users = VALUES(shared_users),
             price = VALUES(price),
             selling_price = VALUES(selling_price),
             description = VALUES(description)
         ');
-        $st->execute(array($gname, $mtGroup, $rate, $valid, $shared, $price, $sprice, $desc));
+        $st->execute(array($gname, $mtGroup, $rate, $valid, $expMode, $shared, $price, $sprice, $desc));
 
         $pdo->commit();
         $msg = 'Profile RADIUS <b>' . htmlspecialchars($gname) . '</b> berhasil disimpan.';
@@ -164,6 +166,7 @@ if ($conn['ok']) {
                 <th>MikroTik Group</th>
                 <th>Rate Limit</th>
                 <th>Validity</th>
+                <th class="text-center">Expired Mode</th>
                 <th class="text-center">Shared</th>
                 <th class="text-right">Price</th>
                 <th class="text-right">Selling Price</th>
@@ -172,10 +175,11 @@ if ($conn['ok']) {
             </thead>
             <tbody>
               <?php if (count($profiles) === 0) { ?>
-                <tr><td colspan="9" class="text-center py-8 text-slate-400">Belum ada RADIUS profile. Klik <b>Tambah Profile</b> untuk membuat profile baru.</td></tr>
+                <tr><td colspan="10" class="text-center py-8 text-slate-400">Belum ada RADIUS profile. Klik <b>Tambah Profile</b> untuk membuat profile baru.</td></tr>
               <?php } else {
                 foreach ($profiles as $p) {
                   $savedMtGroup = isset($p['mikrotik_group']) ? $p['mikrotik_group'] : '';
+                  $savedExpMode = isset($p['expire_mode']) ? $p['expire_mode'] : 'rem';
                 ?>
                   <tr>
                     <td class="text-center space-x-2">
@@ -194,6 +198,13 @@ if ($conn['ok']) {
                     </td>
                     <td class="font-mono"><?= htmlspecialchars($p['rate_limit'] ?: 'Unlimited'); ?></td>
                     <td><?= htmlspecialchars($p['validity'] ?: 'No Limit'); ?></td>
+                    <td class="text-center">
+                      <?php if ($savedExpMode === 'rem' && !empty($p['validity'])) { ?>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Auto Remove</span>
+                      <?php } else { ?>
+                        <span class="text-xs text-slate-400">None</span>
+                      <?php } ?>
+                    </td>
                     <td class="text-center"><?= (int)$p['shared_users']; ?></td>
                     <td class="text-right"><?= number_format((float)$p['price'], 0, ',', '.'); ?></td>
                     <td class="text-right"><?= number_format((float)$p['selling_price'], 0, ',', '.'); ?></td>
@@ -246,9 +257,19 @@ if ($conn['ok']) {
               <input type="text" name="rate_limit" id="p_rate" class="form-control" placeholder="1M/2M">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Validity (Session-Timeout)</label>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Validity (Masa Aktif)</label>
               <input type="text" name="validity" id="p_valid" class="form-control" placeholder="2h / 1d / 7d">
             </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Expired Mode</label>
+            <select name="expire_mode" id="p_expmode" class="form-control">
+              <option value="rem">Remove (Hapus user otomatis saat masa aktif habis)</option>
+              <option value="none">None (Tidak dihapus otomatis)</option>
+            </select>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Contoh: Validity <b>2h</b> + <b>Remove</b> -> user login jam 10:00 akan otomatis expired &amp; terhapus jam 12:00.
+            </p>
           </div>
           <div class="grid grid-cols-3 gap-3">
             <div>
@@ -310,6 +331,7 @@ if ($conn['ok']) {
     document.getElementById('p_mtgroup').value = '';
     document.getElementById('p_rate').value = '';
     document.getElementById('p_valid').value = '';
+    document.getElementById('p_expmode').value = 'rem';
     document.getElementById('p_shared').value = 1;
     document.getElementById('p_price').value = 0;
     document.getElementById('p_sprice').value = 0;
@@ -341,6 +363,7 @@ if ($conn['ok']) {
     mtSel.value = mtVal;
     document.getElementById('p_rate').value = p.rate_limit || '';
     document.getElementById('p_valid').value = p.validity || '';
+    document.getElementById('p_expmode').value = (p.expire_mode === 'none') ? 'none' : 'rem';
     document.getElementById('p_shared').value = p.shared_users || 1;
     document.getElementById('p_price').value = p.price || 0;
     document.getElementById('p_sprice').value = p.selling_price || 0;
