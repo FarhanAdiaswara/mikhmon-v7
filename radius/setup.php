@@ -24,7 +24,7 @@ if (isset($API)) {
   $mtRadius = $API->comm('/radius/print');
 }
 
-$appDir = dirname(__DIR__);
+$appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/html/mikhmon-v7';
 ?>
 
 <div class="space-y-4">
@@ -154,23 +154,23 @@ $appDir = dirname(__DIR__);
           </div>
 
           <!-- CLI Setup Instructions (Ubuntu) -->
-          <div class="rounded-xl p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 space-y-2">
-            <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-              <i class="fa fa-terminal text-indigo-500"></i> Perintah Persiapan di Ubuntu Server
+          <div class="rounded-xl p-4 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5">
+            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+              <i class="fa fa-terminal text-indigo-500 dark:text-indigo-400"></i> Perintah Persiapan di Ubuntu Server
             </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+            <p class="text-xs text-slate-600 dark:text-slate-300">
               Agar tombol <b>Install FreeRADIUS Sekarang</b> bisa jalan langsung dari web, jalankan sekali di SSH Ubuntu:
             </p>
             <div class="flex items-center gap-2">
-              <code id="cmdSudoers" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 text-sky-400 font-mono text-[11px] overflow-x-auto">sudo bash <?= htmlspecialchars(str_replace('\\', '/', $appDir)); ?>/scripts/setup-sudoers.sh</code>
-              <button type="button" onclick="copyText('cmdSudoers')" class="btn bg-secondary shrink-0" title="Copy"><i class="fa fa-copy"></i></button>
+              <code id="cmdSudoers" class="flex-1 min-w-0 whitespace-nowrap px-3 py-2 rounded-lg bg-slate-950 text-sky-400 border border-slate-700/80 font-mono text-xs overflow-x-auto">sudo bash <?= htmlspecialchars(str_replace('\\', '/', $appDir)); ?>/scripts/setup-sudoers.sh</code>
+              <button type="button" onclick="copyText('cmdSudoers')" class="btn bg-secondary shrink-0 py-2" title="Copy"><i class="fa fa-copy"></i></button>
             </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+            <p class="text-xs text-slate-600 dark:text-slate-300 pt-1">
               Atau install langsung lewat terminal Ubuntu tanpa web:
             </p>
             <div class="flex items-center gap-2">
-              <code id="cmdInstall" class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 text-emerald-400 font-mono text-[11px] overflow-x-auto">sudo bash scripts/install-radius.sh --db-pass=MikhmonRad2026! --secret=<?= htmlspecialchars($cfg['default_secret']); ?> --allow-remote-db=1</code>
-              <button type="button" onclick="copyText('cmdInstall')" class="btn bg-secondary shrink-0" title="Copy"><i class="fa fa-copy"></i></button>
+              <code id="cmdInstall" class="flex-1 min-w-0 whitespace-nowrap px-3 py-2 rounded-lg bg-slate-950 text-emerald-400 border border-slate-700/80 font-mono text-xs overflow-x-auto">sudo bash scripts/install-radius.sh --db-pass=MikhmonRad2026! --secret=<?= htmlspecialchars($cfg['default_secret']); ?> --allow-remote-db=1</code>
+              <button type="button" onclick="copyText('cmdInstall')" class="btn bg-secondary shrink-0 py-2" title="Copy"><i class="fa fa-copy"></i></button>
             </div>
           </div>
         </div>
