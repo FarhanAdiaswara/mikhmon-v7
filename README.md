@@ -1,7 +1,85 @@
-### MIKHMON V3 (RouterOS v7 Edition)
+# MIKHMON V3 — RouterOS v6 & v7 Edition (Tailwind UI)
 
-#### Download update.zip
-[update.zip](https://raw.githubusercontent.com/laksa19/laksa19.github.io/master/download/update.zip){:target="_blank"}
+MIKHMON (MikroTik Hotspot Monitor) V3 versi modifikasi dengan dukungan dinamis **RouterOS v6 & RouterOS v7** (format tanggal `mmm/dd/YYYY` maupun `YYYY-MM-DD`, kompatibilitas `owner="*sys"`, scheduler `Expire-Monitor` universal) serta antarmuka **Tailwind CSS Modern SaaS** (offline-ready, tema **Dark** & **Light**).
+
+---
+
+## Fitur Utama
+- **Universal RouterOS v6 & v7:** Script `on-login`, scheduler `Expire-Monitor`, Dashboard, Live Report, Selling Report, Print Report, Resume Report, User Log, dan Status Voucher otomatis mengenali format tanggal ROS 6 maupun ROS 7.
+- **Anti Dobel Report:** Script `on-login` hanya mencatat penjualan sekali pada login pertama user.
+- **Kompatibel dengan `owner="*sys"` (ROS 7 terbaru):** Laporan bulanan tetap terbaca meski RouterOS v7 memaksa `owner="*sys"`.
+- **UI Modern Tailwind CSS (Offline):** Tema **Dark** (default) & **Light**, responsif untuk desktop & mobile, lengkap dengan show/hide password di halaman login.
+
+---
+
+## Cara Install
+
+### Persyaratan
+- Web Server: **Laragon**, **XAMPP**, Apache, atau Nginx
+- **PHP 7.4 – 8.2** (ekstensi standar aktif)
+- MikroTik **RouterOS v6 atau v7** dengan service **API (port 8728)** aktif (`/ip service enable api`)
+
+### 1. Clone atau Download Repository
+**Menggunakan Git:**
+```bash
+git clone https://github.com/FarhanAdiaswara/mikhmon-v7.git
+```
+Atau klik **Code -> Download ZIP**, lalu ekstrak ke direktori web server:
+- **Laragon:** `C:\laragon\www\mikhmon-v7`
+- **XAMPP:** `C:\xampp\htdocs\mikhmon-v7`
+- **Linux (Apache/Nginx):** `/var/www/html/mikhmon-v7`
+
+### 2. Siapkan File Konfigurasi
+Salin file contoh `include/config.example.php` menjadi `include/config.php`:
+
+**Windows (PowerShell / CMD):**
+```powershell
+copy include\config.example.php include\config.php
+```
+
+**Linux / macOS:**
+```bash
+cp include/config.example.php include/config.php
+chmod 666 include/config.php
+```
+
+### 3. Jalankan & Login ke Mikhmon
+1. Nyalakan web server (Laragon / XAMPP / Apache / Nginx).
+2. Buka di browser:
+   ```text
+   http://localhost/mikhmon-v7
+   ```
+3. Login menggunakan akun default:
+   - **Username:** `mikhmon`
+   - **Password:** `1234`
+4. Segera ubah username & password admin di menu **Admin Settings**.
+
+### 4. Hubungkan Router MikroTik
+1. Pastikan API MikroTik aktif di Winbox: **IP -> Services -> `api` (port 8728) -> Enable**.
+2. Di Mikhmon, buka menu **Add Router**, isi:
+   - **Session Name**, **IP MikroTik**, **Username**, dan **Password** MikroTik (disarankan user dengan group `full`).
+   - **Hotspot Name**, **DNS Name**, **Currency** (`Rp`), **Traffic Interface**, dan **Live Report** (`Enable`).
+3. Klik **Save**, lalu klik **Connect**.
+
+### 5. Aktifkan Expire Monitor & Update User Profile
+1. Buka menu **Hotspot -> User Profiles**.
+2. Klik tombol **Set EXP** di bagian header untuk membuat scheduler `Expire-Monitor` otomatis di MikroTik (kompatibel ROS 6 & ROS 7).
+3. Untuk User Profile yang sudah ada sebelumnya, buka masing-masing profile lalu klik **Save** agar script `on-login` terbaru terpasang di MikroTik.
+
+### 6. (Opsional) Modifikasi / Rebuild Tailwind CSS
+File `css/tailwind.min.css` sudah tersedia dalam bentuk siap pakai (offline), sehingga Anda **tidak perlu** menginstall Node.js untuk menjalankan aplikasi.
+
+Jika ingin mengedit tampilan/class Tailwind di `src/input.css` atau file PHP:
+```bash
+npm install
+npm run build:css
+```
+Atau mode watch saat pengembangan:
+```bash
+npm run watch:css
+```
+
+---
 
 ### Changelog
 
