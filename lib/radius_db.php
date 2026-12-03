@@ -293,24 +293,18 @@ if (!function_exists('radius_config_path')) {
       }
 
       // Load existing Expiration attributes
-      $hasExpAttr = array();
-      foreach ($pdo->query("SELECT username FROM radcheck WHERE attribute = 'Expiration'")->fetchAll() as $er) {
-        $hasExpAttr[$er['username']] = true;
+      $expAttrVal = array();
+      foreach ($pdo->query("SELECT username, value FROM radcheck WHERE attribute = 'Expiration'")->fetchAll() as $er) {
+        $expAttrVal[$er['username']] = $er['value'];
       }
 
-      // Load first login time & open session state from radacct (computed in DB timezone)
-      $acctRows = $pdo->query("
-        SELECT username,
-               MIN(acctstarttime) AS first_login,
-               TIMESTAMPDIFF(SECOND, MIN(acctstarttime), NOW()) AS elapsed_sec,
-               MAX(CASE WHEN acctstoptime IS NULL THEN 1 ELSE 0 END) AS has_open
-        FROM radacct
-        WHERE acctstarttime IS NOT NULL
-        GROUP BY username
-      ")->fetchAll();
-      $acctByUser = array();
-      foreach ($acctRows as $ar) {
-        $acctByUser[$ar['username']] = $ar;
+      // Load voucher created_at timestamps independently (so old radacct history of reused usernames is ignored)
+      $createdAtByUser = array();
+      try {
+        foreach ($pdo->query('SELECT username, created_at FROM mikhmon_rad_vouchers')->fetchAll() as $vr) {
+          $createdAtByUser[$vr['username']] = $vr['created_at'];
+        }
+      } catch (Exception $e) {
       }
 
       // Preload NAS secrets if CoA might be needed on Linux
@@ -327,8 +321,23 @@ if (!function_exists('radius_config_path')) {
         }
       }
 
+      $stAcctSince = $pdo->prepare("
+        SELECT MIN(acctstarttime) AS first_login,
+               TIMESTAMPDIFF(SECOND, MIN(acctstarttime), NOW()) AS elapsed_sec,
+               MAX(CASE WHEN acctstoptime IS NULL THEN 1 ELSE 0 END) AS has_open
+        FROM radacct
+        WHERE username = ? AND acctstarttime IS NOT NULL AND acctstarttime >= TIMESTAMPADD(SECOND, -5, ?)
+      ");
+      $stAcctAny = $pdo->prepare("
+        SELECT MIN(acctstarttime) AS first_login,
+               TIMESTAMPDIFF(SECOND, MIN(acctstarttime), NOW()) AS elapsed_sec,
+               MAX(CASE WHEN acctstoptime IS NULL THEN 1 ELSE 0 END) AS has_open
+        FROM radacct
+        WHERE username = ? AND acctstarttime IS NOT NULL
+      ");
       $stExpStr = $pdo->prepare("SELECT DATE_FORMAT(TIMESTAMPADD(SECOND, ?, ?), '%d %b %Y %H:%i:%s')");
       $stInsExp = $pdo->prepare("INSERT INTO radcheck (username, attribute, op, value) VALUES (?, 'Expiration', ':=', ?)");
+      $stUpdExp = $pdo->prepare("UPDATE radcheck SET value = ? WHERE username = ? AND attribute = 'Expiration'");
       $stOpen   = $pdo->prepare("SELECT acctsessionid, nasipaddress, framedipaddress FROM radacct WHERE username = ? AND acctstoptime IS NULL");
       $stClose  = $pdo->prepare("UPDATE radacct SET acctstoptime = NOW(), acctterminatecause = 'Session-Timeout' WHERE username = ? AND acctstoptime IS NULL");
       $stDelRC  = $pdo->prepare('DELETE FROM radcheck WHERE username = ?');
@@ -342,12 +351,21 @@ if (!function_exists('radius_config_path')) {
         $gname = $ug['groupname'];
         if (isset($processed[$uname])) continue;
         if (!isset($validSecByProf[$gname])) continue;
-        if (!isset($acctByUser[$uname])) continue; // Belum pernah login
 
         $processed[$uname] = true;
         $validSec = $validSecByProf[$gname];
-        $acct     = $acctByUser[$uname];
-        $elapsed  = (int)$acct['elapsed_sec'];
+
+        if (!empty($createdAtByUser[$uname])) {
+          $stAcctSince->execute(array($uname, $createdAtByUser[$uname]));
+          $acct = $stAcctSince->fetch();
+        } else {
+          $stAcctAny->execute(array($uname));
+          $acct = $stAcctAny->fetch();
+        }
+
+        if (!$acct || empty($acct['first_login'])) continue; // Belum pernah login sejak user dibuat
+
+        $elapsed = (int)$acct['elapsed_sec'];
 
         if ($elapsed >= $validSec) {
           // User sudah melewati batas waktu (first_login + validity) -> CoA Disconnect + Hapus user!
@@ -376,13 +394,17 @@ if (!function_exists('radius_config_path')) {
           $stDelMV->execute(array($uname));
           $removedUsers[] = $uname;
         } else {
-          // User sedang dalam masa aktif -> pasang atribut Expiration di radcheck agar FreeRADIUS menolak login setelah habis
-          if (!isset($hasExpAttr[$uname])) {
-            $stExpStr->execute(array($validSec, $acct['first_login']));
-            $expStr = (string)$stExpStr->fetchColumn();
-            if ($expStr !== '') {
+          // User sedang dalam masa aktif -> pasang/sinkronkan atribut Expiration di radcheck
+          $stExpStr->execute(array($validSec, $acct['first_login']));
+          $expStr = (string)$stExpStr->fetchColumn();
+          if ($expStr !== '') {
+            if (!isset($expAttrVal[$uname])) {
               $stInsExp->execute(array($uname, $expStr));
-              $hasExpAttr[$uname] = true;
+              $expAttrVal[$uname] = $expStr;
+              $markedCount++;
+            } elseif ($expAttrVal[$uname] !== $expStr) {
+              $stUpdExp->execute(array($expStr, $uname));
+              $expAttrVal[$uname] = $expStr;
               $markedCount++;
             }
           }

@@ -50,13 +50,13 @@ if ($conn['ok']) {
     if ($uname !== '' && $upass !== '') {
       try {
         $pdo->beginTransaction();
-        $pdo->prepare("DELETE FROM radcheck WHERE username = ? AND attribute = 'Cleartext-Password'")->execute(array($uname));
+        $pdo->prepare("DELETE FROM radcheck WHERE username = ? AND attribute IN ('Cleartext-Password', 'Expiration')")->execute(array($uname));
         $pdo->prepare("INSERT INTO radcheck (username, attribute, op, value) VALUES (?, 'Cleartext-Password', ':=', ?)")->execute(array($uname, $upass));
         $pdo->prepare('DELETE FROM radusergroup WHERE username = ?')->execute(array($uname));
         if ($uprof !== '') {
           $pdo->prepare('INSERT INTO radusergroup (username, groupname, priority) VALUES (?, ?, 1)')->execute(array($uname, $uprof));
         }
-        $pdo->prepare('INSERT INTO mikhmon_rad_vouchers (username, comment, mode) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE comment = VALUES(comment), mode = VALUES(mode)')
+        $pdo->prepare('INSERT INTO mikhmon_rad_vouchers (username, comment, mode, created_at) VALUES (?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE comment = VALUES(comment), mode = VALUES(mode), created_at = NOW()')
             ->execute(array($uname, $ucomm, $umode));
         $pdo->commit();
         $lastSingleUser = $uname;
@@ -85,7 +85,7 @@ if ($conn['ok']) {
       $pdo->beginTransaction();
       $insCheck = $pdo->prepare("INSERT INTO radcheck (username, attribute, op, value) VALUES (?, 'Cleartext-Password', ':=', ?)");
       $insGroup = $pdo->prepare('INSERT INTO radusergroup (username, groupname, priority) VALUES (?, ?, 1)');
-      $insMeta  = $pdo->prepare('INSERT INTO mikhmon_rad_vouchers (username, comment, mode) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE comment = VALUES(comment), mode = VALUES(mode)');
+      $insMeta  = $pdo->prepare('INSERT INTO mikhmon_rad_vouchers (username, comment, mode, created_at) VALUES (?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE comment = VALUES(comment), mode = VALUES(mode), created_at = NOW()');
       $chkExist = $pdo->prepare('SELECT COUNT(*) FROM radcheck WHERE username = ?');
 
       $created = 0;
@@ -184,20 +184,30 @@ if ($conn['ok']) {
     $profiles = $pdo->query('SELECT groupname, validity, expire_mode FROM mikhmon_profiles ORDER BY groupname ASC')->fetchAll();
 
     // Load voucher metadata independently (avoids any cross-table collation conflicts)
-    $metaRows = $pdo->query('SELECT id, username, comment, mode FROM mikhmon_rad_vouchers ORDER BY id DESC')->fetchAll();
+    $metaRows = $pdo->query('SELECT id, username, comment, mode, created_at FROM mikhmon_rad_vouchers ORDER BY id DESC')->fetchAll();
     $metaByUser = array();
     foreach ($metaRows as $mr) {
       $metaByUser[$mr['username']] = $mr;
     }
 
-    // Load Expiration & first-login info for Status / Expire column
+    // Load Expiration & first-login info for Status / Expire column (respecting voucher created_at)
     $expAttrByUser = array();
     foreach ($pdo->query("SELECT username, value FROM radcheck WHERE attribute = 'Expiration'")->fetchAll() as $er) {
       $expAttrByUser[$er['username']] = $er['value'];
     }
+    $acctTimesByUser = array();
+    foreach ($pdo->query("SELECT username, acctstarttime FROM radacct WHERE acctstarttime IS NOT NULL ORDER BY acctstarttime ASC")->fetchAll() as $ar) {
+      $acctTimesByUser[$ar['username']][] = $ar['acctstarttime'];
+    }
     $firstLoginByUser = array();
-    foreach ($pdo->query("SELECT username, MIN(acctstarttime) AS first_login FROM radacct WHERE acctstarttime IS NOT NULL GROUP BY username")->fetchAll() as $fl) {
-      $firstLoginByUser[$fl['username']] = $fl['first_login'];
+    foreach ($acctTimesByUser as $unameK => $times) {
+      $createdTs = !empty($metaByUser[$unameK]['created_at']) ? strtotime($metaByUser[$unameK]['created_at']) - 5 : 0;
+      foreach ($times as $tsStr) {
+        if ($createdTs === 0 || strtotime($tsStr) >= $createdTs) {
+          $firstLoginByUser[$unameK] = $tsStr;
+          break;
+        }
+      }
     }
 
     // Load FreeRADIUS users + group (both tables come from FreeRADIUS schema)
@@ -454,7 +464,7 @@ if ($conn['ok']) {
             <i class="fa fa-times"></i>
           </button>
         </div>
-        <form method="post" action="" class="p-5 space-y-3.5">
+        <form method="post" action="./?radius=users&session=<?= $session; ?>" class="p-5 space-y-3.5">
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Username</label>
@@ -497,7 +507,7 @@ if ($conn['ok']) {
             <i class="fa fa-times"></i>
           </button>
         </div>
-        <form method="post" action="" class="p-5 space-y-3.5">
+        <form method="post" action="./?radius=users&session=<?= $session; ?>" class="p-5 space-y-3.5">
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Qty (1-500)</label>
