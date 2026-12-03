@@ -64,65 +64,52 @@ if (isset($_POST['save'])) {
 <script src="./js/editor.min.js"></script>	
 
 <style>
+/* Always-Dark Code Editor (both Light & Dark UI themes) */
 .CodeMirror {
-  border: 1px solid #cbd5e1;
+  border: 1px solid #1e293b;
   border-radius: 0.75rem;
   height: 520px;
   font-size: 13px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  background: #ffffff;
-  color: #0f172a;
+  background: #0b1120 !important;
+  color: #e2e8f0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .CodeMirror-gutters {
-  background: #f8fafc;
-  border-right: 1px solid #e2e8f0;
+  background: #0f172a !important;
+  border-right: 1px solid #1e293b !important;
 }
 .CodeMirror-linenumber {
-  color: #94a3b8;
+  color: #64748b !important;
 }
-.dark .CodeMirror {
-  background: #020617;
-  color: #e2e8f0;
-  border-color: #1e293b;
+.CodeMirror-cursor {
+  border-left: 2px solid #818cf8 !important;
 }
-.dark .CodeMirror-gutters {
-  background: #0f172a;
-  border-right: 1px solid #1e293b;
+.CodeMirror-selected,
+.CodeMirror-focused .CodeMirror-selected {
+  background: rgba(99, 102, 241, 0.3) !important;
 }
-.dark .CodeMirror-linenumber {
-  color: #64748b;
+.CodeMirror-activeline-background {
+  background: rgba(30, 41, 59, 0.55) !important;
 }
-.dark .CodeMirror-cursor {
-  border-left: 2px solid #818cf8;
+.CodeMirror-matchingtag {
+  background: rgba(99, 102, 241, 0.25) !important;
 }
-.dark .CodeMirror-selected,
-.dark .CodeMirror-focused .CodeMirror-selected {
-  background: rgba(99, 102, 241, 0.28);
-}
-.dark .CodeMirror-activeline-background {
-  background: rgba(30, 41, 59, 0.55);
-}
-.dark .CodeMirror-matchingtag {
-  background: rgba(99, 102, 241, 0.25);
-}
-.dark .cm-keyword { color: #c084fc; }
-.dark .cm-atom, .dark .cm-number { color: #fbbf24; }
-.dark .cm-def, .dark .cm-variable-2 { color: #38bdf8; }
-.dark .cm-variable { color: #e2e8f0; }
-.dark .cm-variable-3, .dark .cm-type { color: #2dd4bf; }
-.dark .cm-string, .dark .cm-string-2 { color: #34d399; }
-.dark .cm-comment { color: #64748b; font-style: italic; }
-.dark .cm-tag { color: #f472b6; }
-.dark .cm-attribute { color: #a5b4fc; }
-.dark .cm-meta, .dark .cm-qualifier, .dark .cm-builtin { color: #818cf8; }
-.dark .cm-bracket, .dark .cm-operator { color: #94a3b8; }
-.dark .cm-error { color: #fb7185; }
-.dark .CodeMirror-gutter-filler,
-.dark .CodeMirror-scrollbar-filler {
-  background-color: #020617;
-}
-textarea {
-  font-size: 12px;
+.CodeMirror .cm-keyword { color: #c084fc !important; }
+.CodeMirror .cm-atom, .CodeMirror .cm-number { color: #fbbf24 !important; }
+.CodeMirror .cm-def, .CodeMirror .cm-variable-2 { color: #38bdf8 !important; }
+.CodeMirror .cm-variable { color: #e2e8f0 !important; }
+.CodeMirror .cm-variable-3, .CodeMirror .cm-type { color: #2dd4bf !important; }
+.CodeMirror .cm-string, .CodeMirror .cm-string-2 { color: #34d399 !important; }
+.CodeMirror .cm-comment { color: #64748b !important; font-style: italic; }
+.CodeMirror .cm-tag { color: #f472b6 !important; }
+.CodeMirror .cm-attribute { color: #a5b4fc !important; }
+.CodeMirror .cm-meta, .CodeMirror .cm-qualifier, .CodeMirror .cm-builtin { color: #818cf8 !important; }
+.CodeMirror .cm-bracket, .CodeMirror .cm-operator { color: #94a3b8 !important; }
+.CodeMirror .cm-error { color: #fb7185 !important; }
+.CodeMirror-gutter-filler,
+.CodeMirror-scrollbar-filler {
+  background-color: #0b1120 !important;
 }
 </style>
 
@@ -131,50 +118,45 @@ textarea {
 	    	<div class="col-9">
 	    		<div class="card">
 					<div class="card-header">
-						<h3><i class="fa fa-edit"></i> <?= $_template_editor ?></h3>
+						<h3><i class="fa fa-code"></i> <?= $_template_editor ?></h3>
+						<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"><?= ucfirst($telplate); ?></span>
 					</div>
 			<div class="card-body">
 				<form autocomplete="off" method="post" action="">
-					<table class="table">
-						<tr>
-							<td>
-							<div class="row">
-								<div class="col-4 col-box-12">
-								<button type="submit" title="Save template" class="btn bg-primary" name="save"><i class="fa fa-save"></i> <?= $_save ?></button>
-								<a class="btn bg-green" href="<?= $popup?>" title="View voucher with Logo"><i class="fa fa-image"></i> </a>
-								<a class="btn bg-green" href="<?= $popupQR?>" title="View voucher with  QR"><i class="fa fa-qrcode"></i> </a>
-								</div>
-								<div class="col-8 pd-t-5 pd-b-5 col-box-12">
-								<div class="input-group">
-            					<div class="input-group-3">
-            						<div class="group-item group-item-l pd-2p5 text-center">Template</div>
-            					</div>
-								<div class="input-group-3">
-									<select style="padding:4.2px;"  class="group-item group-item-m" onchange="window.location.href=this.value+'&session=<?= $session; ?>';">
-	    								<option><?= ucfirst($telplate); ?></option>
-	    								<option value="./admin.php?id=editor&template=default">Default</option>
-	    								<option value="./admin.php?id=editor&template=thermal">Thermal</option>
-	    								<option value="./admin.php?id=editor&template=small">Small</option>
-	    							</select>
-	    						</div>
-								
-								<div class="input-group-3">
-            						<div class="group-item group-item-m pd-2p5 text-center">Reset</div>
-            					</div>
-	    						<div class="input-group-3">
-	    							<select style="padding:4.2px;"  class="group-item group-item-r" onchange="window.location.href=this.value+'&session=<?= $session; ?>';">
-	    								<option><?= ucfirst($telplate); ?></option>
-	    								<option value="./admin.php?id=editor&template=rdefault">Default</option>
-	    								<option value="./admin.php?id=editor&template=rthermal">Thermal</option>
-	    								<option value="./admin.php?id=editor&template=rsmall">Small</option>
-	    							</select>
-	    						</div>
-								</div>
-								</div>
+					<div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-200 dark:border-slate-800">
+						<div class="flex flex-wrap items-center gap-2">
+							<button type="submit" title="Save template" class="btn bg-primary px-4 py-2" name="save">
+								<i class="fa fa-save"></i> <span><?= $_save ?></span>
+							</button>
+							<a class="btn bg-success px-3.5 py-2" href="<?= $popup ?>" title="Preview voucher with Logo">
+								<i class="fa fa-image"></i> <span>Preview Logo</span>
+							</a>
+							<a class="btn bg-info px-3.5 py-2" href="<?= $popupQR ?>" title="Preview voucher with QR">
+								<i class="fa fa-qrcode"></i> <span>Preview QR</span>
+							</a>
+						</div>
+
+						<div class="flex flex-wrap items-center gap-3">
+							<div class="flex items-center gap-2">
+								<label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">Template</label>
+								<select class="form-control w-32 py-1.5" onchange="window.location.href=this.value+'&session=<?= $session; ?>';">
+									<option><?= ucfirst($telplate); ?></option>
+									<option value="./admin.php?id=editor&template=default">Default</option>
+									<option value="./admin.php?id=editor&template=thermal">Thermal</option>
+									<option value="./admin.php?id=editor&template=small">Small</option>
+								</select>
 							</div>
-	    					</td>
-						</tr>
-						</table>
+							<div class="flex items-center gap-2">
+								<label class="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400 whitespace-nowrap">Reset</label>
+								<select class="form-control w-32 py-1.5" onchange="window.location.href=this.value+'&session=<?= $session; ?>';">
+									<option><?= ucfirst($telplate); ?></option>
+									<option value="./admin.php?id=editor&template=rdefault">Default</option>
+									<option value="./admin.php?id=editor&template=rthermal">Thermal</option>
+									<option value="./admin.php?id=editor&template=rsmall">Small</option>
+								</select>
+							</div>
+						</div>
+					</div>
 	        	<textarea class="bg-dark" id="editorMikhmon" name="editor" style="width:100%" height="700">
 						<?php if ($telplate == "default") {
 						echo file_get_contents('./voucher/template.php');
@@ -197,10 +179,10 @@ textarea {
 		<div class="col-3">
 			<div class="card">
 				<div class="card-header">
-					<h3>Variable</h3>
+					<h3><i class="fa fa-tags"></i> Variable</h3>
 				</div>
 			<div class="card-body">
-				<textarea id="var" class="w-full rounded-xl p-3 font-mono text-xs leading-relaxed bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800" readonly rows="34" disabled>
+				<textarea id="var" class="w-full rounded-xl p-3 font-mono text-xs leading-relaxed bg-slate-950 text-slate-200 border border-slate-800" readonly rows="34" disabled>
 	        		<?= file_get_contents('./voucher/variable.php'); ?>
 	    		</textarea>
 			</div>
