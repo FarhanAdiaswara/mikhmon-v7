@@ -101,6 +101,7 @@ if (!function_exists('radius_config_path')) {
       CREATE TABLE IF NOT EXISTS mikhmon_profiles (
         id INT AUTO_INCREMENT PRIMARY KEY,
         groupname VARCHAR(64) NOT NULL UNIQUE,
+        mikrotik_group VARCHAR(64) DEFAULT '',
         rate_limit VARCHAR(128) DEFAULT '',
         validity VARCHAR(32) DEFAULT '',
         shared_users INT DEFAULT 1,
@@ -110,6 +111,12 @@ if (!function_exists('radius_config_path')) {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ");
+
+    // Auto-migrate existing installations missing mikrotik_group column
+    $col = $pdo->query("SHOW COLUMNS FROM mikhmon_profiles LIKE 'mikrotik_group'")->fetchAll();
+    if (count($col) === 0) {
+      $pdo->exec("ALTER TABLE mikhmon_profiles ADD COLUMN mikrotik_group VARCHAR(64) DEFAULT '' AFTER groupname");
+    }
   }
 
   /**

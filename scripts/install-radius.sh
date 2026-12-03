@@ -96,6 +96,7 @@ mysql -u root "$DB_NAME" <<'SQL'
 CREATE TABLE IF NOT EXISTS mikhmon_profiles (
   id INT AUTO_INCREMENT PRIMARY KEY,
   groupname VARCHAR(64) NOT NULL UNIQUE,
+  mikrotik_group VARCHAR(64) DEFAULT '',
   rate_limit VARCHAR(128) DEFAULT '',
   validity VARCHAR(32) DEFAULT '',
   shared_users INT DEFAULT 1,

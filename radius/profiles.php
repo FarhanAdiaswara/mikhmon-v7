@@ -15,6 +15,15 @@ $conn = radius_connect();
 $msg = '';
 $msgType = '';
 
+// Fetch MikroTik Hotspot User Profiles for Mikrotik-Group (Parent Queue inheritance)
+$mtUserProfiles = array();
+if (isset($API)) {
+  $resMtProf = $API->comm('/ip/hotspot/user/profile/print');
+  if (is_array($resMtProf)) {
+    $mtUserProfiles = $resMtProf;
+  }
+}
+
 if ($conn['ok']) {
   $pdo = $conn['pdo'];
   radius_ensure_meta_table($pdo);
@@ -22,6 +31,7 @@ if ($conn['ok']) {
   // Save / Update Profile
   if (isset($_POST['save_profile'])) {
     $gname   = preg_replace('/\s+/', '-', trim($_POST['groupname']));
+    $mtGroup = trim(isset($_POST['mikrotik_group']) ? $_POST['mikrotik_group'] : '');
     $rate    = trim($_POST['rate_limit']);
     $valid   = trim($_POST['validity']);
     $shared  = max(1, (int)$_POST['shared_users']);
@@ -42,6 +52,12 @@ if ($conn['ok']) {
         $pdo->prepare('INSERT INTO radgroupcheck (groupname, attribute, op, value) VALUES (?, ?, ?, ?)')
             ->execute(array($gname, 'Simultaneous-Use', ':=', (string)$shared));
 
+        // MikroTik Hotspot User Profile -> Mikrotik-Group (for Parent Queue / Queue Type / Pool)
+        if ($mtGroup !== '') {
+          $pdo->prepare('INSERT INTO radgroupreply (groupname, attribute, op, value) VALUES (?, ?, ?, ?)')
+              ->execute(array($gname, 'Mikrotik-Group', ':=', $mtGroup));
+        }
+
         // Rate Limit -> Mikrotik-Rate-Limit
         if ($rate !== '') {
           $pdo->prepare('INSERT INTO radgroupreply (groupname, attribute, op, value) VALUES (?, ?, ?, ?)')
@@ -56,9 +72,10 @@ if ($conn['ok']) {
 
         // Save metadata
         $st = $pdo->prepare('
-          INSERT INTO mikhmon_profiles (groupname, rate_limit, validity, shared_users, price, selling_price, description)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO mikhmon_profiles (groupname, mikrotik_group, rate_limit, validity, shared_users, price, selling_price, description)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           ON DUPLICATE KEY UPDATE
+            mikrotik_group = VALUES(mikrotik_group),
             rate_limit = VALUES(rate_limit),
             validity = VALUES(validity),
             shared_users = VALUES(shared_users),
@@ -66,7 +83,7 @@ if ($conn['ok']) {
             selling_price = VALUES(selling_price),
             description = VALUES(description)
         ');
-        $st->execute(array($gname, $rate, $valid, $shared, $price, $sprice, $desc));
+        $st->execute(array($gname, $mtGroup, $rate, $valid, $shared, $price, $sprice, $desc));
 
         $pdo->commit();
         $msg = 'Profile RADIUS <b>' . htmlspecialchars($gname) . '</b> berhasil disimpan.';
@@ -135,6 +152,23 @@ if ($conn['ok']) {
                 <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Profile</label>
                 <input type="text" name="groupname" id="p_name" class="form-control" placeholder="Contoh: 2Jam-2M" required>
               </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Grup Profile MikroTik <span class="font-normal text-slate-400">(Parent Queue)</span></label>
+                <select name="mikrotik_group" id="p_mtgroup" class="form-control">
+                  <option value="">-- Tidak dipilih (Default) --</option>
+                  <?php foreach ($mtUserProfiles as $mp) {
+                    if (empty($mp['name'])) continue;
+                    $mpName = $mp['name'];
+                    $mpParent = isset($mp['parent-queue']) && $mp['parent-queue'] !== '' && $mp['parent-queue'] !== 'none' ? $mp['parent-queue'] : '';
+                    $mpLabel = $mpName . ($mpParent !== '' ? '  (Parent: ' . $mpParent . ')' : '');
+                  ?>
+                    <option value="<?= htmlspecialchars($mpName); ?>"><?= htmlspecialchars($mpLabel); ?></option>
+                  <?php } ?>
+                </select>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Mengirim atribut <code>Mikrotik-Group</code> ke Hotspot User Profile MikroTik agar user otomatis masuk ke Parent Queue.
+                </p>
+              </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Rate Limit [up/down]</label>
@@ -182,6 +216,7 @@ if ($conn['ok']) {
                   <tr>
                     <th class="text-center">Aksi</th>
                     <th>Profile</th>
+                    <th>MikroTik Group</th>
                     <th>Rate Limit</th>
                     <th>Validity</th>
                     <th class="text-center">Shared</th>
@@ -191,9 +226,11 @@ if ($conn['ok']) {
                 </thead>
                 <tbody>
                   <?php if (count($profiles) === 0) { ?>
-                    <tr><td colspan="7" class="text-center py-6 text-slate-400">Belum ada RADIUS profile.</td></tr>
+                    <tr><td colspan="8" class="text-center py-6 text-slate-400">Belum ada RADIUS profile.</td></tr>
                   <?php } else {
-                    foreach ($profiles as $p) { ?>
+                    foreach ($profiles as $p) {
+                      $savedMtGroup = isset($p['mikrotik_group']) ? $p['mikrotik_group'] : '';
+                    ?>
                       <tr>
                         <td class="text-center space-x-2">
                           <i class="fa fa-edit text-primary pointer" title="Edit"
@@ -202,6 +239,13 @@ if ($conn['ok']) {
                              onclick="mikhmonConfirmDelete('Yakin ingin menghapus profile RADIUS <b><?= htmlspecialchars($p['groupname']); ?></b>?', function(){ window.location='./?radius=profiles&del_profile=<?= urlencode($p['groupname']); ?>&session=<?= $session; ?>'; })"></i>
                         </td>
                         <td class="font-semibold"><?= htmlspecialchars($p['groupname']); ?></td>
+                        <td>
+                          <?php if ($savedMtGroup !== '') { ?>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30"><?= htmlspecialchars($savedMtGroup); ?></span>
+                          <?php } else { ?>
+                            <span class="text-slate-400">-</span>
+                          <?php } ?>
+                        </td>
                         <td class="font-mono"><?= htmlspecialchars($p['rate_limit'] ?: 'Unlimited'); ?></td>
                         <td><?= htmlspecialchars($p['validity'] ?: 'No Limit'); ?></td>
                         <td class="text-center"><?= (int)$p['shared_users']; ?></td>
@@ -223,6 +267,24 @@ if ($conn['ok']) {
 <script>
   function fillProfile(p) {
     document.getElementById('p_name').value = p.groupname || '';
+    var mtSel = document.getElementById('p_mtgroup');
+    var mtVal = p.mikrotik_group || '';
+    if (mtVal !== '') {
+      var exists = false;
+      for (var i = 0; i < mtSel.options.length; i++) {
+        if (mtSel.options[i].value === mtVal) {
+          exists = true;
+          break;
+        }
+      }
+      if (!exists) {
+        var opt = document.createElement('option');
+        opt.value = mtVal;
+        opt.text = mtVal;
+        mtSel.add(opt);
+      }
+    }
+    mtSel.value = mtVal;
     document.getElementById('p_rate').value = p.rate_limit || '';
     document.getElementById('p_valid').value = p.validity || '';
     document.getElementById('p_shared').value = p.shared_users || 1;
