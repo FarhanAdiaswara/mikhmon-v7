@@ -286,197 +286,232 @@ if ($conn['ok']) {
       </div>
     <?php } ?>
 
-    <div class="grid grid-cols-12 gap-4 items-start">
-      <!-- Left: Add Single User + Batch Generate -->
-      <div class="col-span-12 lg:col-span-4 space-y-4">
-        <div class="card mb-0">
-          <div class="card-header">
-            <h3><i class="fa fa-user-plus"></i> Tambah User RADIUS</h3>
-          </div>
-          <div class="card-body">
-            <form method="post" action="" class="space-y-3">
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Username</label>
-                  <input type="text" name="username" class="form-control" required>
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Password</label>
-                  <input type="text" name="password" class="form-control" required>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Profile</label>
-                <select name="profile" class="form-control">
-                  <option value="">-- Tanpa Profile --</option>
-                  <?php foreach ($profiles as $p) {
-                    echo '<option value="' . htmlspecialchars($p['groupname']) . '">' . htmlspecialchars($p['groupname']) . '</option>';
-                  } ?>
-                </select>
-              </div>
-              <button type="submit" name="add_user" class="btn bg-primary w-full py-2"><i class="fa fa-save"></i> Tambah User</button>
-            </form>
-          </div>
-        </div>
-
-        <div class="card mb-0">
-          <div class="card-header">
-            <h3><i class="fa fa-magic"></i> Generate Voucher RADIUS</h3>
-          </div>
-          <div class="card-body">
-            <form method="post" action="" class="space-y-3">
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Qty (1-500)</label>
-                  <input type="number" name="qty" class="form-control" value="10" min="1" max="500" required>
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Mode</label>
-                  <select name="mode" class="form-control">
-                    <option value="vc">Username = Password</option>
-                    <option value="up">Username &amp; Password</option>
-                  </select>
-                </div>
-              </div>
-              <div class="grid grid-cols-3 gap-2">
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Prefix</label>
-                  <input type="text" name="prefix" class="form-control" placeholder="vc-">
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Panjang</label>
-                  <input type="number" name="length" class="form-control" value="6" min="4" max="12">
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Karakter</label>
-                  <select name="charset" class="form-control">
-                    <option value="mix">abc234</option>
-                    <option value="mixup">ABC234</option>
-                    <option value="lower">abcd</option>
-                    <option value="upper">ABCD</option>
-                    <option value="num">2345</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Profile</label>
-                <select name="profile" class="form-control" required>
-                  <option value="">-- Pilih Profile --</option>
-                  <?php foreach ($profiles as $p) {
-                    echo '<option value="' . htmlspecialchars($p['groupname']) . '">' . htmlspecialchars($p['groupname']) . '</option>';
-                  } ?>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Comment / Nama Batch <span class="font-normal text-slate-400">(opsional)</span></label>
-                <input type="text" name="comment" class="form-control" placeholder="Otomatis: vc-xxx-mm.dd.yy">
-              </div>
-              <button type="submit" name="gen_users" class="btn bg-success w-full py-2"><i class="fa fa-magic"></i> Generate Voucher</button>
-            </form>
-          </div>
+    <!-- User List (Full Width Clean Table) -->
+    <div class="card mb-0">
+      <div class="card-header">
+        <h3><i class="fa fa-users"></i> Daftar RADIUS Users (<?= count($users); ?>)</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openRadiusModal('modalAddUser')" class="btn bg-primary">
+            <i class="fa fa-user-plus"></i> Tambah User
+          </button>
+          <button type="button" onclick="openRadiusModal('modalGenVoucher')" class="btn bg-success">
+            <i class="fa fa-magic"></i> Generate Voucher
+          </button>
         </div>
       </div>
-
-      <!-- Right: User List -->
-      <div class="col-span-12 lg:col-span-8">
-        <div class="card mb-0">
-          <div class="card-header">
-            <h3><i class="fa fa-users"></i> Daftar RADIUS Users (<?= count($users); ?>)</h3>
+      <div class="card-body space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="filterTable" type="text" class="form-control max-w-[180px]" placeholder="Search user...">
+            <select id="filterProfile" class="form-control max-w-[165px]" onchange="applyRadiusFilter()">
+              <option value="">Semua Profile</option>
+              <?php foreach ($profiles as $p) {
+                $sel = ($filterProf === $p['groupname']) ? 'selected' : '';
+                echo '<option value="' . htmlspecialchars($p['groupname']) . '" ' . $sel . '>' . htmlspecialchars($p['groupname']) . '</option>';
+              } ?>
+            </select>
+            <select id="filterComment" class="form-control max-w-[240px]" onchange="applyRadiusFilter()">
+              <option value="">-- Pilih Comment / Batch --</option>
+              <?php foreach ($commentBatches as $cb) {
+                $sel = ($filterComm === $cb['comment']) ? 'selected' : '';
+                $lbl = $cb['comment'] . ($cb['groupname'] !== '' ? ' (' . $cb['groupname'] . ')' : '') . ' [' . (int)$cb['qty'] . ']';
+                echo '<option value="' . htmlspecialchars($cb['comment']) . '" ' . $sel . '>' . htmlspecialchars($lbl) . '</option>';
+              } ?>
+            </select>
           </div>
-          <div class="card-body space-y-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <input id="filterTable" type="text" class="form-control max-w-[160px]" placeholder="Search user...">
-              <select id="filterProfile" class="form-control max-w-[150px]" onchange="applyRadiusFilter()">
-                <option value="">Semua Profile</option>
-                <?php foreach ($profiles as $p) {
-                  $sel = ($filterProf === $p['groupname']) ? 'selected' : '';
-                  echo '<option value="' . htmlspecialchars($p['groupname']) . '" ' . $sel . '>' . htmlspecialchars($p['groupname']) . '</option>';
-                } ?>
-              </select>
-              <select id="filterComment" class="form-control max-w-[210px]" onchange="applyRadiusFilter()">
-                <option value="">Semua Comment / Batch</option>
-                <?php foreach ($commentBatches as $cb) {
-                  $sel = ($filterComm === $cb['comment']) ? 'selected' : '';
-                  $lbl = $cb['comment'] . ($cb['groupname'] !== '' ? ' (' . $cb['groupname'] . ')' : '') . ' [' . (int)$cb['qty'] . ']';
-                  echo '<option value="' . htmlspecialchars($cb['comment']) . '" ' . $sel . '>' . htmlspecialchars($lbl) . '</option>';
-                } ?>
-              </select>
-            </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" class="btn bg-primary" title="Print Template Default" onclick="printRadiusV('qr','no')"><i class="fa fa-print"></i> Print</button>
-              <button type="button" class="btn bg-primary" title="Print dengan QR Code" onclick="printRadiusV('qr','yes')"><i class="fa fa-qrcode"></i> QR</button>
-              <button type="button" class="btn bg-primary" title="Print Template Small" onclick="printRadiusV('small','yes')"><i class="fa fa-print"></i> Small</button>
-              <button type="button" class="btn bg-secondary" title="Print Template Thermal 58mm" onclick="printRadiusV('thermal','yes')"><i class="fa fa-ticket"></i> Thermal</button>
-              <button type="button" class="btn bg-secondary" onclick="exportRadiusCSV()"><i class="fa fa-download"></i> CSV</button>
-              <?php if ($filterComm !== '') { ?>
-                <button type="button" class="btn bg-danger" onclick="mikhmonConfirmDelete('Yakin ingin menghapus semua user RADIUS pada batch <b><?= htmlspecialchars($filterComm); ?></b>?', function(){ window.location='./?radius=users&del_comment=<?= urlencode($filterComm); ?>&session=<?= $session; ?>'; })">
-                  <i class="fa fa-trash"></i> Hapus Batch
-                </button>
-              <?php } ?>
-            </div>
-
-            <div class="overflow box-bordered" style="max-height: 70vh;">
-              <table id="dataTable" class="table table-bordered table-hover text-nowrap">
-                <thead>
-                  <tr>
-                    <th class="w-12 text-center">Aksi</th>
-                    <th>No</th>
-                    <th>Username</th>
-                    <th class="text-center">Print</th>
-                    <th>Password</th>
-                    <th>Profile</th>
-                    <th>Comment</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <?php if (count($users) === 0) { ?>
-                    <tr><td colspan="7" class="text-center py-6 text-slate-400">Belum ada user RADIUS.</td></tr>
-                  <?php } else {
-                    $no = 1;
-                    foreach ($users as $u) { ?>
-                      <tr>
-                        <td class="text-center">
-                          <i class="fa fa-trash text-danger pointer" title="Hapus User"
-                             onclick="mikhmonConfirmDelete('Yakin ingin menghapus user RADIUS <b><?= htmlspecialchars($u['username']); ?></b>?', function(){ window.location='./?radius=users&del_user=<?= urlencode($u['username']); ?>&session=<?= $session; ?>'; })"></i>
-                        </td>
-                        <td><?= $no++; ?></td>
-                        <td class="font-mono font-semibold"><?= htmlspecialchars($u['username']); ?></td>
-                        <td class="text-center space-x-2">
-                          <a href="javascript:void(0)" title="Print <?= htmlspecialchars($u['username']); ?>"
-                             onclick="window.open('./radius/print.php?user=<?= urlencode($u['username']); ?>&qr=no&session=<?= $session; ?>','_blank','width=320,height=550')">
-                            <i class="fa fa-print"></i>
-                          </a>
-                          <a href="javascript:void(0)" title="Print QR <?= htmlspecialchars($u['username']); ?>"
-                             onclick="window.open('./radius/print.php?user=<?= urlencode($u['username']); ?>&qr=yes&session=<?= $session; ?>','_blank','width=320,height=550')">
-                            <i class="fa fa-qrcode"></i>
-                          </a>
-                        </td>
-                        <td class="font-mono"><?= htmlspecialchars($u['password']); ?></td>
-                        <td>
-                          <?php if (!empty($u['groupname'])) { ?>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"><?= htmlspecialchars($u['groupname']); ?></span>
-                          <?php } else { ?>
-                            <span class="text-slate-400">-</span>
-                          <?php } ?>
-                        </td>
-                        <td>
-                          <?php if (!empty($u['comment'])) { ?>
-                            <a href="./?radius=users&comment=<?= urlencode($u['comment']); ?>&session=<?= $session; ?>" title="Filter batch <?= htmlspecialchars($u['comment']); ?>" class="text-xs font-mono">
-                              <i class="fa fa-search"></i> <?= htmlspecialchars($u['comment']); ?>
-                            </a>
-                          <?php } else { ?>
-                            <span class="text-slate-400">-</span>
-                          <?php } ?>
-                        </td>
-                      </tr>
-                  <?php }
-                  } ?>
-                </tbody>
-              </table>
-            </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn bg-primary" title="Print Template Default (wajib pilih Comment)" onclick="printRadiusV('qr','no')"><i class="fa fa-print"></i> Print</button>
+            <button type="button" class="btn bg-primary" title="Print dengan QR Code (wajib pilih Comment)" onclick="printRadiusV('qr','yes')"><i class="fa fa-qrcode"></i> QR</button>
+            <button type="button" class="btn bg-primary" title="Print Template Small (wajib pilih Comment)" onclick="printRadiusV('small','yes')"><i class="fa fa-print"></i> Small</button>
+            <button type="button" class="btn bg-secondary" title="Print Template Thermal 58mm (wajib pilih Comment)" onclick="printRadiusV('thermal','yes')"><i class="fa fa-ticket"></i> Thermal</button>
+            <button type="button" class="btn bg-secondary" onclick="exportRadiusCSV()"><i class="fa fa-download"></i> CSV</button>
+            <?php if ($filterComm !== '') { ?>
+              <button type="button" class="btn bg-danger" onclick="mikhmonConfirmDelete('Yakin ingin menghapus semua user RADIUS pada batch <b><?= htmlspecialchars($filterComm); ?></b>?', function(){ window.location='./?radius=users&del_comment=<?= urlencode($filterComm); ?>&session=<?= $session; ?>'; })">
+                <i class="fa fa-trash"></i> Hapus Batch
+              </button>
+            <?php } ?>
           </div>
         </div>
+
+        <div class="overflow box-bordered" style="max-height: 72vh;">
+          <table id="dataTable" class="table table-bordered table-hover text-nowrap">
+            <thead>
+              <tr>
+                <th class="w-12 text-center">Aksi</th>
+                <th class="w-12">No</th>
+                <th>Username</th>
+                <th class="text-center w-20">Print</th>
+                <th>Password</th>
+                <th>Profile</th>
+                <th>Comment</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php if (count($users) === 0) { ?>
+                <tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada user RADIUS. Klik <b>Tambah User</b> atau <b>Generate Voucher</b>.</td></tr>
+              <?php } else {
+                $no = 1;
+                foreach ($users as $u) { ?>
+                  <tr>
+                    <td class="text-center">
+                      <i class="fa fa-trash text-danger pointer" title="Hapus User"
+                         onclick="mikhmonConfirmDelete('Yakin ingin menghapus user RADIUS <b><?= htmlspecialchars($u['username']); ?></b>?', function(){ window.location='./?radius=users&del_user=<?= urlencode($u['username']); ?>&session=<?= $session; ?>'; })"></i>
+                    </td>
+                    <td><?= $no++; ?></td>
+                    <td class="font-mono font-semibold"><?= htmlspecialchars($u['username']); ?></td>
+                    <td class="text-center space-x-2">
+                      <a href="javascript:void(0)" title="Print <?= htmlspecialchars($u['username']); ?>"
+                         onclick="window.open('./radius/print.php?user=<?= urlencode($u['username']); ?>&qr=no&session=<?= $session; ?>','_blank','width=320,height=550')">
+                        <i class="fa fa-print"></i>
+                      </a>
+                      <a href="javascript:void(0)" title="Print QR <?= htmlspecialchars($u['username']); ?>"
+                         onclick="window.open('./radius/print.php?user=<?= urlencode($u['username']); ?>&qr=yes&session=<?= $session; ?>','_blank','width=320,height=550')">
+                        <i class="fa fa-qrcode"></i>
+                      </a>
+                    </td>
+                    <td class="font-mono"><?= htmlspecialchars($u['password']); ?></td>
+                    <td>
+                      <?php if (!empty($u['groupname'])) { ?>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"><?= htmlspecialchars($u['groupname']); ?></span>
+                      <?php } else { ?>
+                        <span class="text-slate-400">-</span>
+                      <?php } ?>
+                    </td>
+                    <td>
+                      <?php if (!empty($u['comment'])) { ?>
+                        <a href="./?radius=users&comment=<?= urlencode($u['comment']); ?>&session=<?= $session; ?>" title="Filter batch <?= htmlspecialchars($u['comment']); ?>" class="text-xs font-mono">
+                          <i class="fa fa-search"></i> <?= htmlspecialchars($u['comment']); ?>
+                        </a>
+                      <?php } else { ?>
+                        <span class="text-slate-400">-</span>
+                      <?php } ?>
+                    </td>
+                  </tr>
+              <?php }
+              } ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 1: Tambah User RADIUS -->
+    <div id="modalAddUser" class="hidden fixed inset-0 z-[9990] bg-slate-950/65 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) closeRadiusModal('modalAddUser')">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+          <h3 class="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
+            <i class="fa fa-user-plus text-indigo-500"></i> Tambah User RADIUS
+          </h3>
+          <button type="button" onclick="closeRadiusModal('modalAddUser')" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+        <form method="post" action="" class="p-5 space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Username</label>
+              <input type="text" name="username" id="add_u_name" class="form-control" required>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Password</label>
+              <input type="text" name="password" class="form-control" required>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Profile</label>
+            <select name="profile" class="form-control">
+              <option value="">-- Tanpa Profile --</option>
+              <?php foreach ($profiles as $p) {
+                echo '<option value="' . htmlspecialchars($p['groupname']) . '">' . htmlspecialchars($p['groupname']) . '</option>';
+              } ?>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Comment <span class="font-normal text-slate-400">(opsional)</span></label>
+            <input type="text" name="comment" class="form-control" placeholder="Opsional">
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="closeRadiusModal('modalAddUser')" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> Batal</button>
+            <button type="submit" name="add_user" class="btn bg-primary px-4 py-2"><i class="fa fa-save"></i> Tambah User</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal 2: Generate Voucher RADIUS -->
+    <div id="modalGenVoucher" class="hidden fixed inset-0 z-[9990] bg-slate-950/65 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) closeRadiusModal('modalGenVoucher')">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+          <h3 class="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
+            <i class="fa fa-magic text-emerald-500"></i> Generate Voucher RADIUS
+          </h3>
+          <button type="button" onclick="closeRadiusModal('modalGenVoucher')" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+        <form method="post" action="" class="p-5 space-y-3.5">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Qty (1-500)</label>
+              <input type="number" name="qty" id="gen_qty" class="form-control" value="10" min="1" max="500" required>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Mode</label>
+              <select name="mode" class="form-control">
+                <option value="vc">Username = Password</option>
+                <option value="up">Username &amp; Password</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Prefix</label>
+              <input type="text" name="prefix" class="form-control" placeholder="vc-">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Panjang</label>
+              <select name="length" class="form-control">
+                <option value="4">4 Karakter</option>
+                <option value="5">5 Karakter</option>
+                <option value="6" selected>6 Karakter</option>
+                <option value="7">7 Karakter</option>
+                <option value="8">8 Karakter</option>
+                <option value="9">9 Karakter</option>
+                <option value="10">10 Karakter</option>
+                <option value="11">11 Karakter</option>
+                <option value="12">12 Karakter</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Karakter</label>
+              <select name="charset" class="form-control">
+                <option value="mix">abc234</option>
+                <option value="mixup">ABC234</option>
+                <option value="lower">abcd</option>
+                <option value="upper">ABCD</option>
+                <option value="num">2345</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Profile</label>
+            <select name="profile" class="form-control" required>
+              <option value="">-- Pilih Profile --</option>
+              <?php foreach ($profiles as $p) {
+                echo '<option value="' . htmlspecialchars($p['groupname']) . '">' . htmlspecialchars($p['groupname']) . '</option>';
+              } ?>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Comment / Nama Batch <span class="font-normal text-slate-400">(opsional)</span></label>
+            <input type="text" name="comment" class="form-control" placeholder="Otomatis: vc-xxx-mm.dd.yy">
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="closeRadiusModal('modalGenVoucher')" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> Batal</button>
+            <button type="submit" name="gen_users" class="btn bg-success px-4 py-2"><i class="fa fa-magic"></i> Generate Voucher</button>
+          </div>
+        </form>
       </div>
     </div>
   <?php } ?>
@@ -492,6 +527,31 @@ if ($conn['ok']) {
     });
   });
 
+  function openRadiusModal(id) {
+    var m = document.getElementById(id);
+    if (m) {
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      var firstInput = m.querySelector('input:not([type="hidden"])');
+      if (firstInput) setTimeout(function() { firstInput.focus(); }, 50);
+    }
+  }
+
+  function closeRadiusModal(id) {
+    var m = document.getElementById(id);
+    if (m) {
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      closeRadiusModal('modalAddUser');
+      closeRadiusModal('modalGenVoucher');
+    }
+  });
+
   function applyRadiusFilter() {
     var prof = document.getElementById('filterProfile').value;
     var comm = document.getElementById('filterComment').value;
@@ -504,17 +564,20 @@ if ($conn['ok']) {
 
   function printRadiusV(param, val) {
     var comm = document.getElementById('filterComment').value;
-    var prof = document.getElementById('filterProfile').value;
-    var url = './radius/print.php?session=<?= $session; ?>&' + param + '=' + val;
+    if (comm === '') {
+      mikhmonAlert(
+        'info',
+        'Pilih Comment / Batch Terlebih Dahulu',
+        'Silakan pilih salah satu <b>Comment / Batch</b> terlebih dahulu sebelum mencetak voucher agar user lama yang sudah terpakai tidak ikut tercetak.',
+        function() {
+          document.getElementById('filterComment').focus();
+        }
+      );
+      return;
+    }
+    var url = './radius/print.php?session=<?= $session; ?>&comment=' + encodeURIComponent(comm) + '&' + param + '=' + val;
     if (param === 'thermal') {
       url += '&qr=yes';
-    }
-    if (comm !== '') {
-      url += '&comment=' + encodeURIComponent(comm);
-    } else if (prof !== '') {
-      url += '&profile=' + encodeURIComponent(prof);
-    } else {
-      url += '&all=1';
     }
     var win = window.open(url, '_blank');
     if (win) win.focus();

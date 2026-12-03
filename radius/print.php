@@ -85,26 +85,8 @@ if ($conn['ok']) {
         $st->execute($commentUsers);
         $radRows = $st->fetchAll();
       }
-    } elseif ($prof !== '') {
-      $st = $pdo->prepare("
-        SELECT rc.id, rc.username, rc.value AS password, COALESCE(rug.groupname, '') AS profile
-        FROM radcheck rc
-        LEFT JOIN radusergroup rug ON rug.username = rc.username
-        WHERE rc.attribute = 'Cleartext-Password' AND rug.groupname = ?
-        ORDER BY rc.id ASC LIMIT 500
-      ");
-      $st->execute(array($prof));
-      $radRows = $st->fetchAll();
-      $titleSuffix = $prof;
     } else {
-      $radRows = $pdo->query("
-        SELECT rc.id, rc.username, rc.value AS password, COALESCE(rug.groupname, '') AS profile
-        FROM radcheck rc
-        LEFT JOIN radusergroup rug ON rug.username = rc.username
-        WHERE rc.attribute = 'Cleartext-Password'
-        ORDER BY rc.id DESC LIMIT 500
-      ")->fetchAll();
-      $titleSuffix = 'ALL';
+      $printErr = 'Silakan pilih salah satu Comment / Batch terlebih dahulu sebelum mencetak voucher.';
     }
 
     foreach ($radRows as $rr) {

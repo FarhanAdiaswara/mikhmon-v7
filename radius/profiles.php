@@ -143,133 +143,183 @@ if ($conn['ok']) {
       </div>
     <?php } ?>
 
-    <div class="grid grid-cols-12 gap-4 items-start">
-      <!-- Add / Update Profile Form -->
-      <div class="col-span-12 lg:col-span-4">
-        <div class="card mb-0">
-          <div class="card-header">
-            <h3><i class="fa fa-plus-square"></i> Tambah / Edit RADIUS Profile</h3>
-          </div>
-          <div class="card-body">
-            <form method="post" action="" class="space-y-3">
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Profile</label>
-                <input type="text" name="groupname" id="p_name" class="form-control" placeholder="Contoh: 2Jam-2M" required>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Grup Profile MikroTik <span class="font-normal text-slate-400">(Parent Queue)</span></label>
-                <select name="mikrotik_group" id="p_mtgroup" class="form-control">
-                  <option value="">-- Tidak dipilih (Default) --</option>
-                  <?php foreach ($mtUserProfiles as $mp) {
-                    if (empty($mp['name'])) continue;
-                    $mpName = $mp['name'];
-                    $mpParent = isset($mp['parent-queue']) && $mp['parent-queue'] !== '' && $mp['parent-queue'] !== 'none' ? $mp['parent-queue'] : '';
-                    $mpLabel = $mpName . ($mpParent !== '' ? '  (Parent: ' . $mpParent . ')' : '');
-                  ?>
-                    <option value="<?= htmlspecialchars($mpName); ?>"><?= htmlspecialchars($mpLabel); ?></option>
-                  <?php } ?>
-                </select>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  Mengirim atribut <code>Mikrotik-Group</code> ke Hotspot User Profile MikroTik agar user otomatis masuk ke Parent Queue.
-                </p>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Rate Limit [up/down]</label>
-                  <input type="text" name="rate_limit" id="p_rate" class="form-control" placeholder="1M/2M">
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Validity (Session-Timeout)</label>
-                  <input type="text" name="validity" id="p_valid" class="form-control" placeholder="2h / 1d / 7d">
-                </div>
-              </div>
-              <div class="grid grid-cols-3 gap-2">
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Shared Users</label>
-                  <input type="number" name="shared_users" id="p_shared" class="form-control" value="1" min="1" required>
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Price</label>
-                  <input type="number" name="price" id="p_price" class="form-control" value="0" min="0">
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Selling Price</label>
-                  <input type="number" name="selling_price" id="p_sprice" class="form-control" value="0" min="0">
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Keterangan</label>
-                <input type="text" name="description" id="p_desc" class="form-control" placeholder="Opsional">
-              </div>
-              <button type="submit" name="save_profile" class="btn bg-primary w-full py-2"><i class="fa fa-save"></i> Simpan Profile</button>
-            </form>
-          </div>
+    <!-- Profile List (Full Width Clean Table) -->
+    <div class="card mb-0">
+      <div class="card-header">
+        <h3><i class="fa fa-pie-chart"></i> Daftar RADIUS Profiles (<?= count($profiles); ?>)</h3>
+        <button type="button" onclick="openProfileModal()" class="btn bg-primary">
+          <i class="fa fa-plus"></i> Tambah Profile
+        </button>
+      </div>
+      <div class="card-body space-y-3">
+        <div class="max-w-xs">
+          <input id="filterTable" type="text" class="form-control" placeholder="Search profile...">
+        </div>
+        <div class="overflow box-bordered" style="max-height: 72vh;">
+          <table id="dataTable" class="table table-bordered table-hover text-nowrap">
+            <thead>
+              <tr>
+                <th class="text-center w-20">Aksi</th>
+                <th>Profile</th>
+                <th>MikroTik Group</th>
+                <th>Rate Limit</th>
+                <th>Validity</th>
+                <th class="text-center">Shared</th>
+                <th class="text-right">Price</th>
+                <th class="text-right">Selling Price</th>
+                <th>Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php if (count($profiles) === 0) { ?>
+                <tr><td colspan="9" class="text-center py-8 text-slate-400">Belum ada RADIUS profile. Klik <b>Tambah Profile</b> untuk membuat profile baru.</td></tr>
+              <?php } else {
+                foreach ($profiles as $p) {
+                  $savedMtGroup = isset($p['mikrotik_group']) ? $p['mikrotik_group'] : '';
+                ?>
+                  <tr>
+                    <td class="text-center space-x-2">
+                      <i class="fa fa-edit text-primary pointer" title="Edit"
+                         onclick='fillProfile(<?= json_encode($p); ?>)'></i>
+                      <i class="fa fa-trash text-danger pointer" title="Hapus"
+                         onclick="mikhmonConfirmDelete('Yakin ingin menghapus profile RADIUS <b><?= htmlspecialchars($p['groupname']); ?></b>?', function(){ window.location='./?radius=profiles&del_profile=<?= urlencode($p['groupname']); ?>&session=<?= $session; ?>'; })"></i>
+                    </td>
+                    <td class="font-semibold"><?= htmlspecialchars($p['groupname']); ?></td>
+                    <td>
+                      <?php if ($savedMtGroup !== '') { ?>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30"><?= htmlspecialchars($savedMtGroup); ?></span>
+                      <?php } else { ?>
+                        <span class="text-slate-400">-</span>
+                      <?php } ?>
+                    </td>
+                    <td class="font-mono"><?= htmlspecialchars($p['rate_limit'] ?: 'Unlimited'); ?></td>
+                    <td><?= htmlspecialchars($p['validity'] ?: 'No Limit'); ?></td>
+                    <td class="text-center"><?= (int)$p['shared_users']; ?></td>
+                    <td class="text-right"><?= number_format((float)$p['price'], 0, ',', '.'); ?></td>
+                    <td class="text-right"><?= number_format((float)$p['selling_price'], 0, ',', '.'); ?></td>
+                    <td class="text-slate-500 dark:text-slate-400"><?= htmlspecialchars($p['description'] ?: '-'); ?></td>
+                  </tr>
+              <?php }
+              } ?>
+            </tbody>
+          </table>
         </div>
       </div>
+    </div>
 
-      <!-- Profile List -->
-      <div class="col-span-12 lg:col-span-8">
-        <div class="card mb-0">
-          <div class="card-header">
-            <h3><i class="fa fa-pie-chart"></i> Daftar RADIUS Profiles (<?= count($profiles); ?>)</h3>
+    <!-- Modal: Tambah / Edit RADIUS Profile -->
+    <div id="modalRadiusProfile" class="hidden fixed inset-0 z-[9990] bg-slate-950/65 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) closeProfileModal()">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+          <h3 id="profileModalTitle" class="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
+            <i class="fa fa-plus-square text-indigo-500"></i> Tambah RADIUS Profile
+          </h3>
+          <button type="button" onclick="closeProfileModal()" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+        <form method="post" action="" class="p-5 space-y-3.5 max-h-[80vh] overflow-y-auto">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Profile</label>
+            <input type="text" name="groupname" id="p_name" class="form-control" placeholder="Contoh: 2Jam-2M" required>
           </div>
-          <div class="card-body">
-            <div class="overflow box-bordered" style="max-height: 70vh;">
-              <table id="dataTable" class="table table-bordered table-hover text-nowrap">
-                <thead>
-                  <tr>
-                    <th class="text-center">Aksi</th>
-                    <th>Profile</th>
-                    <th>MikroTik Group</th>
-                    <th>Rate Limit</th>
-                    <th>Validity</th>
-                    <th class="text-center">Shared</th>
-                    <th class="text-right">Price</th>
-                    <th class="text-right">Selling Price</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <?php if (count($profiles) === 0) { ?>
-                    <tr><td colspan="8" class="text-center py-6 text-slate-400">Belum ada RADIUS profile.</td></tr>
-                  <?php } else {
-                    foreach ($profiles as $p) {
-                      $savedMtGroup = isset($p['mikrotik_group']) ? $p['mikrotik_group'] : '';
-                    ?>
-                      <tr>
-                        <td class="text-center space-x-2">
-                          <i class="fa fa-edit text-primary pointer" title="Edit"
-                             onclick='fillProfile(<?= json_encode($p); ?>)'></i>
-                          <i class="fa fa-trash text-danger pointer" title="Hapus"
-                             onclick="mikhmonConfirmDelete('Yakin ingin menghapus profile RADIUS <b><?= htmlspecialchars($p['groupname']); ?></b>?', function(){ window.location='./?radius=profiles&del_profile=<?= urlencode($p['groupname']); ?>&session=<?= $session; ?>'; })"></i>
-                        </td>
-                        <td class="font-semibold"><?= htmlspecialchars($p['groupname']); ?></td>
-                        <td>
-                          <?php if ($savedMtGroup !== '') { ?>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30"><?= htmlspecialchars($savedMtGroup); ?></span>
-                          <?php } else { ?>
-                            <span class="text-slate-400">-</span>
-                          <?php } ?>
-                        </td>
-                        <td class="font-mono"><?= htmlspecialchars($p['rate_limit'] ?: 'Unlimited'); ?></td>
-                        <td><?= htmlspecialchars($p['validity'] ?: 'No Limit'); ?></td>
-                        <td class="text-center"><?= (int)$p['shared_users']; ?></td>
-                        <td class="text-right"><?= number_format((float)$p['price'], 0, ',', '.'); ?></td>
-                        <td class="text-right"><?= number_format((float)$p['selling_price'], 0, ',', '.'); ?></td>
-                      </tr>
-                  <?php }
-                  } ?>
-                </tbody>
-              </table>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Grup Profile MikroTik <span class="font-normal text-slate-400">(Parent Queue)</span></label>
+            <select name="mikrotik_group" id="p_mtgroup" class="form-control">
+              <option value="">-- Tidak dipilih (Default) --</option>
+              <?php foreach ($mtUserProfiles as $mp) {
+                if (empty($mp['name'])) continue;
+                $mpName = $mp['name'];
+                $mpParent = isset($mp['parent-queue']) && $mp['parent-queue'] !== '' && $mp['parent-queue'] !== 'none' ? $mp['parent-queue'] : '';
+                $mpLabel = $mpName . ($mpParent !== '' ? '  (Parent: ' . $mpParent . ')' : '');
+              ?>
+                <option value="<?= htmlspecialchars($mpName); ?>"><?= htmlspecialchars($mpLabel); ?></option>
+              <?php } ?>
+            </select>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Mengirim atribut <code>Mikrotik-Group</code> ke Hotspot User Profile MikroTik agar user otomatis masuk ke Parent Queue.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Rate Limit [up/down]</label>
+              <input type="text" name="rate_limit" id="p_rate" class="form-control" placeholder="1M/2M">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Validity (Session-Timeout)</label>
+              <input type="text" name="validity" id="p_valid" class="form-control" placeholder="2h / 1d / 7d">
             </div>
           </div>
-        </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Shared Users</label>
+              <input type="number" name="shared_users" id="p_shared" class="form-control" value="1" min="1" required>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Price</label>
+              <input type="number" name="price" id="p_price" class="form-control" value="0" min="0">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Selling Price</label>
+              <input type="number" name="selling_price" id="p_sprice" class="form-control" value="0" min="0">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Keterangan</label>
+            <input type="text" name="description" id="p_desc" class="form-control" placeholder="Opsional">
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="closeProfileModal()" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> Batal</button>
+            <button type="submit" name="save_profile" class="btn bg-primary px-4 py-2"><i class="fa fa-save"></i> Simpan Profile</button>
+          </div>
+        </form>
       </div>
     </div>
   <?php } ?>
 </div>
 
 <script>
+  $(document).ready(function() {
+    $("#filterTable").on("keyup", function() {
+      var val = $(this).val().toLowerCase();
+      $("#dataTable tbody tr").filter(function() {
+        $(this).toggle($(this).text().toLowerCase().indexOf(val) > -1);
+      });
+    });
+  });
+
+  function showProfileModal() {
+    var m = document.getElementById('modalRadiusProfile');
+    if (m) {
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+  }
+
+  function closeProfileModal() {
+    var m = document.getElementById('modalRadiusProfile');
+    if (m) {
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+  }
+
+  function openProfileModal() {
+    document.getElementById('profileModalTitle').innerHTML = '<i class="fa fa-plus-square text-indigo-500"></i> Tambah RADIUS Profile';
+    document.getElementById('p_name').value = '';
+    document.getElementById('p_mtgroup').value = '';
+    document.getElementById('p_rate').value = '';
+    document.getElementById('p_valid').value = '';
+    document.getElementById('p_shared').value = 1;
+    document.getElementById('p_price').value = 0;
+    document.getElementById('p_sprice').value = 0;
+    document.getElementById('p_desc').value = '';
+    showProfileModal();
+    setTimeout(function() { document.getElementById('p_name').focus(); }, 50);
+  }
+
   function fillProfile(p) {
+    document.getElementById('profileModalTitle').innerHTML = '<i class="fa fa-edit text-indigo-500"></i> Edit RADIUS Profile';
     document.getElementById('p_name').value = p.groupname || '';
     var mtSel = document.getElementById('p_mtgroup');
     var mtVal = p.mikrotik_group || '';
@@ -295,6 +345,11 @@ if ($conn['ok']) {
     document.getElementById('p_price').value = p.price || 0;
     document.getElementById('p_sprice').value = p.selling_price || 0;
     document.getElementById('p_desc').value = p.description || '';
-    document.getElementById('p_name').focus();
+    showProfileModal();
+    setTimeout(function() { document.getElementById('p_name').focus(); }, 50);
   }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeProfileModal();
+  });
 </script>
