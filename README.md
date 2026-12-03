@@ -9,17 +9,70 @@ MIKHMON (MikroTik Hotspot Monitor) V3 versi modifikasi dengan dukungan dinamis *
 - **Anti Dobel Report:** Script `on-login` hanya mencatat penjualan sekali pada login pertama user.
 - **Kompatibel dengan `owner="*sys"` (ROS 7 terbaru):** Laporan bulanan tetap terbaca meski RouterOS v7 memaksa `owner="*sys"`.
 - **UI Modern Tailwind CSS (Offline):** Tema **Dark** (default) & **Light**, responsif untuk desktop & mobile, lengkap dengan show/hide password di halaman login.
+- **Auto Installer Ubuntu + Caddy:** Instalasi otomatis MIKHMON + PHP-FPM + Caddy Web Server (otomatis HTTPS jika memakai domain) cukup lewat 1 perintah di SSH Ubuntu.
+- **Modul FreeRADIUS Lengkap:** 1-klik installer FreeRADIUS + MariaDB di Ubuntu, manajemen remote DB, Auto-Sync MikroTik `/radius` + CoA `3799`, NAS Clients, Profiles, Users & Batch Voucher Generator, serta Active Sessions / Accounting dengan CoA Disconnect.
 
 ---
 
 ## Cara Install
 
 ### Persyaratan
-- Web Server: **Laragon**, **XAMPP**, Apache, atau Nginx
-- **PHP 7.4 – 8.2** (ekstensi standar aktif)
+- **Ubuntu Server 20.04 / 22.04 / 24.04 LTS** (untuk Auto Install dengan **Caddy** + PHP-FPM), atau **Laragon / XAMPP / Apache / Nginx** dengan **PHP 7.4 – 8.3**
 - MikroTik **RouterOS v6 atau v7** dengan service **API (port 8728)** aktif (`/ip service enable api`)
 
-### 1. Clone atau Download Repository
+---
+
+### Metode 1: Auto Install di Ubuntu Server + Caddy (Direkomendasikan)
+
+Cukup SSH ke server Ubuntu Anda, lalu pilih salah satu cara di bawah ini:
+
+#### Opsi A — Langsung 1 Perintah (Auto Pull dari GitHub + Install Caddy & PHP-FPM)
+**Akses via IP Server (HTTP port 80):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/FarhanAdiaswara/mikhmon-v7/main/scripts/install-mikhmon.sh | sudo bash
+```
+
+**Akses via Domain (Otomatis HTTPS SSL Let's Encrypt oleh Caddy):**
+*(Pastikan DNS A Record domain sudah diarahkan ke IP server Ubuntu)*
+```bash
+curl -fsSL https://raw.githubusercontent.com/FarhanAdiaswara/mikhmon-v7/main/scripts/install-mikhmon.sh | sudo bash -s -- --domain=mikhmon.domainanda.com
+```
+
+**Opsi Tambahan (Custom Port / Sekaligus Install FreeRADIUS):**
+```bash
+# Contoh custom port 8080
+curl -fsSL https://raw.githubusercontent.com/FarhanAdiaswara/mikhmon-v7/main/scripts/install-mikhmon.sh | sudo bash -s -- --port=8080
+
+# Contoh install MIKHMON + Caddy + FreeRADIUS sekaligus
+curl -fsSL https://raw.githubusercontent.com/FarhanAdiaswara/mikhmon-v7/main/scripts/install-mikhmon.sh | sudo bash -s -- --with-radius --radius-db-pass=PasswordDBKuat --radius-secret=mikhmon123 --allow-remote-db=1
+```
+
+#### Opsi B — Clone / Pull dari GitHub Terlebih Dahulu
+```bash
+sudo git clone https://github.com/FarhanAdiaswara/mikhmon-v7.git /var/www/mikhmon-v7
+cd /var/www/mikhmon-v7
+sudo bash scripts/install-mikhmon.sh
+```
+*(Bisa ditambahkan flag `--domain=mikhmon.domainanda.com`, `--port=8080`, atau `--with-radius` di belakang perintah di atas).*
+
+**Yang otomatis dikerjakan oleh installer:**
+1. Menginstall **PHP-FPM** + ekstensi (`mysqli`, `curl`, `mbstring`, `xml`, `gd`, `zip`) dan **Caddy Web Server** resmi.
+2. Melakukan `git clone` / `git pull` MIKHMON ke `/var/www/mikhmon-v7` dan membuat `include/config.php` otomatis (tidak menimpa config lama).
+3. Mengatur permission `www-data` & menambahkan user `caddy` ke grup `www-data`, serta membuat `/etc/caddy/Caddyfile` dengan proteksi file sensitif (`/.git`, `/scripts`, `/lib`, `/include/config*`).
+4. Mengaktifkan izin terbatas `sudoers` agar tombol **1-Klik Install FreeRADIUS** di menu Web UI MIKHMON langsung siap pakai.
+5. Membuka port UFW (jika UFW aktif) dan memasang perintah cepat **`sudo mikhmon-update`** untuk update dari GitHub kapan saja.
+
+**Cara Update MIKHMON di Ubuntu Server:**
+```bash
+sudo mikhmon-update
+```
+*(Otomatis `git pull` dari GitHub tanpa menghapus `include/config.php` & `include/radius_config.php`, lalu merapikan permission dan reload Caddy).*
+
+---
+
+### Metode 2: Install Manual (Windows Laragon / XAMPP / Apache / Nginx)
+
+#### 1. Clone atau Download Repository
 **Menggunakan Git:**
 ```bash
 git clone https://github.com/FarhanAdiaswara/mikhmon-v7.git
@@ -29,7 +82,7 @@ Atau klik **Code -> Download ZIP**, lalu ekstrak ke direktori web server:
 - **XAMPP:** `C:\xampp\htdocs\mikhmon-v7`
 - **Linux (Apache/Nginx):** `/var/www/html/mikhmon-v7`
 
-### 2. Siapkan File Konfigurasi
+#### 2. Siapkan File Konfigurasi
 Salin file contoh `include/config.example.php` menjadi `include/config.php`:
 
 **Windows (PowerShell / CMD):**
@@ -43,32 +96,35 @@ cp include/config.example.php include/config.php
 chmod 666 include/config.php
 ```
 
-### 3. Jalankan & Login ke Mikhmon
-1. Nyalakan web server (Laragon / XAMPP / Apache / Nginx).
-2. Buka di browser:
-   ```text
-   http://localhost/mikhmon-v7
-   ```
-3. Login menggunakan akun default:
+---
+
+### Langkah Setelah Install (Login & Setup MikroTik)
+
+#### 1. Login ke Mikhmon
+1. Buka di browser:
+   - **Ubuntu + Caddy:** `http://<IP-SERVER>` atau `https://<DOMAIN-ANDA>`
+   - **Lokal (Laragon / XAMPP):** `http://localhost/mikhmon-v7`
+2. Login menggunakan akun default:
    - **Username:** `mikhmon`
    - **Password:** `1234`
-4. Segera ubah username & password admin di menu **Admin Settings**.
+3. Segera ubah username & password admin di menu **Admin Settings**.
 
-### 4. Hubungkan Router MikroTik
+#### 2. Hubungkan Router MikroTik
 1. Pastikan API MikroTik aktif di Winbox: **IP -> Services -> `api` (port 8728) -> Enable**.
 2. Di Mikhmon, buka menu **Add Router**, isi:
    - **Session Name**, **IP MikroTik**, **Username**, dan **Password** MikroTik (disarankan user dengan group `full`).
    - **Hotspot Name**, **DNS Name**, **Currency** (`Rp`), **Traffic Interface**, dan **Live Report** (`Enable`).
 3. Klik **Save**, lalu klik **Connect**.
 
-### 5. Aktifkan Expire Monitor & Update User Profile
+#### 3. Aktifkan Expire Monitor & Update User Profile
 1. Buka menu **Hotspot -> User Profiles**.
 2. Klik tombol **Set EXP** di bagian header untuk membuat scheduler `Expire-Monitor` otomatis di MikroTik (kompatibel ROS 6 & ROS 7).
 3. Untuk User Profile yang sudah ada sebelumnya, buka masing-masing profile lalu klik **Save** agar script `on-login` terbaru terpasang di MikroTik.
 
-### 6. (Opsional) Install & Aktifkan FreeRADIUS di Ubuntu Server
-Jika Anda ingin menggunakan autentikasi terpusat dengan **FreeRADIUS + MariaDB** (mendukung instalasi 1-klik di Ubuntu 20.04/22.04/24.04 sekaligus manajemen remote DB):
+#### 4. (Opsional) Install & Aktifkan FreeRADIUS di Ubuntu Server
+Jika Anda menggunakan **Auto Install Ubuntu + Caddy**, izin 1-klik sudah otomatis terpasang — cukup buka menu **RADIUS -> Setup & Installer** di Mikhmon lalu klik **Install FreeRADIUS Sekarang**.
 
+Jika install manual di Ubuntu tanpa auto-installer:
 1. **Aktifkan izin 1-klik dari Web UI (cukup dijalankan sekali di SSH Ubuntu):**
    ```bash
    sudo bash scripts/setup-sudoers.sh
@@ -80,7 +136,7 @@ Jika Anda ingin menggunakan autentikasi terpusat dengan **FreeRADIUS + MariaDB**
    ```
 3. Setelah terinstall, di menu **RADIUS -> Setup & Installer**, pilih Hotspot Server Profile lalu klik **Sync RADIUS ke MikroTik Sekarang** (otomatis mengisi `/radius`, mengaktifkan CoA port `3799`, `use-radius=yes`, dan mendaftarkan NAS MikroTik).
 
-### 7. (Opsional) Modifikasi / Rebuild Tailwind CSS
+#### 5. (Opsional) Modifikasi / Rebuild Tailwind CSS
 File `css/tailwind.min.css` sudah tersedia dalam bentuk siap pakai (offline), sehingga Anda **tidak perlu** menginstall Node.js untuk menjalankan aplikasi.
 
 Jika ingin mengedit tampilan/class Tailwind di `src/input.css` atau file PHP:

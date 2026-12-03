@@ -24,7 +24,7 @@ if (isset($API)) {
   $mtRadius = $API->comm('/radius/print');
 }
 
-$appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/html/mikhmon-v7';
+$appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
 ?>
 
 <div class="space-y-4">
