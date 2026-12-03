@@ -19,8 +19,9 @@ $msgType = '';
 if ($conn['ok']) {
   $pdo = $conn['pdo'];
 
-  // Add NAS
-  if (isset($_POST['add_nas'])) {
+  // Add / Update NAS
+  if (isset($_POST['save_nas']) || isset($_POST['add_nas'])) {
+    $nasId     = isset($_POST['nas_id']) ? (int)$_POST['nas_id'] : 0;
     $nasname   = trim($_POST['nasname']);
     $shortname = trim($_POST['shortname']);
     $secret    = trim($_POST['secret']);
@@ -29,15 +30,22 @@ if ($conn['ok']) {
 
     if ($nasname !== '' && $secret !== '') {
       try {
-        $st = $pdo->prepare('INSERT INTO nas (nasname, shortname, type, ports, secret, description) VALUES (?, ?, ?, ?, ?, ?)');
-        $st->execute(array($nasname, $shortname ?: $nasname, 'other', $ports, $secret, $desc));
+        if ($nasId > 0) {
+          $st = $pdo->prepare('UPDATE nas SET nasname = ?, shortname = ?, ports = ?, secret = ?, description = ? WHERE id = ?');
+          $st->execute(array($nasname, $shortname ?: $nasname, $ports, $secret, $desc, $nasId));
+          $actionLabel = 'diperbarui';
+        } else {
+          $st = $pdo->prepare('INSERT INTO nas (nasname, shortname, type, ports, secret, description) VALUES (?, ?, ?, ?, ?, ?)');
+          $st->execute(array($nasname, $shortname ?: $nasname, 'other', $ports, $secret, $desc));
+          $actionLabel = 'ditambahkan';
+        }
         if (radius_is_linux()) {
           @exec('sudo -n systemctl restart freeradius 2>/dev/null');
         }
-        $msg = 'NAS client ' . htmlspecialchars($nasname) . ' berhasil ditambahkan.';
+        $msg = 'NAS client <b>' . htmlspecialchars($nasname) . '</b> berhasil ' . $actionLabel . '.';
         $msgType = 'success';
       } catch (Exception $e) {
-        $msg = 'Gagal menambah NAS: ' . htmlspecialchars($e->getMessage());
+        $msg = 'Gagal menyimpan NAS: ' . htmlspecialchars($e->getMessage());
         $msgType = 'error';
       }
     }
@@ -85,37 +93,41 @@ if ($conn['ok']) {
     <?php } ?>
 
     <div class="grid grid-cols-12 gap-4 items-start">
-      <!-- Add NAS Form -->
+      <!-- Add / Edit NAS Form -->
       <div class="col-span-12 lg:col-span-4">
         <div class="card mb-0">
           <div class="card-header">
-            <h3><i class="fa fa-plus-circle"></i> Tambah NAS / Router</h3>
+            <h3 id="nasFormTitle"><i class="fa fa-plus-circle"></i> Tambah / Edit NAS</h3>
           </div>
           <div class="card-body">
             <form method="post" action="" class="space-y-3">
+              <input type="hidden" name="nas_id" id="n_id" value="0">
               <div>
                 <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">IP / Subnet Router (nasname)</label>
-                <input type="text" name="nasname" class="form-control" placeholder="192.168.88.1 atau 0.0.0.0/0" required>
+                <input type="text" name="nasname" id="n_nasname" class="form-control" placeholder="192.168.88.1 atau 0.0.0.0/0" required>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Singkat (shortname)</label>
-                <input type="text" name="shortname" class="form-control" placeholder="MikroTik-Cabang1" required>
+                <input type="text" name="shortname" id="n_shortname" class="form-control" placeholder="MikroTik-Cabang1" required>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Shared Secret</label>
-                  <input type="text" name="secret" class="form-control" value="<?= htmlspecialchars($cfg['default_secret']); ?>" required>
+                  <input type="text" name="secret" id="n_secret" class="form-control" value="<?= htmlspecialchars($cfg['default_secret']); ?>" required>
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">CoA Port</label>
-                  <input type="number" name="ports" class="form-control" value="<?= (int)$cfg['coa_port']; ?>">
+                  <input type="number" name="ports" id="n_ports" class="form-control" value="<?= (int)$cfg['coa_port']; ?>">
                 </div>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Deskripsi</label>
-                <input type="text" name="description" class="form-control" placeholder="Opsional">
+                <input type="text" name="description" id="n_desc" class="form-control" placeholder="Opsional">
               </div>
-              <button type="submit" name="add_nas" class="btn bg-primary w-full py-2"><i class="fa fa-save"></i> Tambah NAS</button>
+              <div class="flex items-center gap-2">
+                <button type="submit" name="save_nas" id="btnSaveNas" class="btn bg-primary flex-1 py-2"><i class="fa fa-save"></i> Tambah NAS</button>
+                <button type="button" id="btnCancelNas" onclick="resetNasForm()" class="btn bg-secondary py-2 hidden"><i class="fa fa-times"></i> Batal</button>
+              </div>
             </form>
           </div>
         </div>
@@ -133,7 +145,7 @@ if ($conn['ok']) {
               <table id="dataTable" class="table table-bordered table-hover text-nowrap">
                 <thead>
                   <tr>
-                    <th class="w-12 text-center">Aksi</th>
+                    <th class="text-center">Aksi</th>
                     <th>IP Router (NAS)</th>
                     <th>Shortname</th>
                     <th>Secret</th>
@@ -147,7 +159,9 @@ if ($conn['ok']) {
                   <?php } else {
                     foreach ($nasList as $n) { ?>
                       <tr>
-                        <td class="text-center">
+                        <td class="text-center space-x-2">
+                          <i class="fa fa-edit text-primary pointer" title="Edit NAS"
+                             onclick='fillNas(<?= json_encode($n); ?>)'></i>
                           <i class="fa fa-trash text-danger pointer" title="Hapus NAS"
                              onclick="mikhmonConfirmDelete('Yakin ingin menghapus NAS <b><?= htmlspecialchars($n['nasname']); ?></b>?', function(){ window.location='./?radius=nas&del_nas=<?= (int)$n['id']; ?>&session=<?= $session; ?>'; })"></i>
                         </td>
@@ -168,3 +182,33 @@ if ($conn['ok']) {
     </div>
   <?php } ?>
 </div>
+
+<script>
+  var defaultNasSecret = <?= json_encode($cfg['default_secret']); ?>;
+  var defaultNasPort = <?= (int)$cfg['coa_port']; ?>;
+
+  function fillNas(n) {
+    document.getElementById('n_id').value = n.id || 0;
+    document.getElementById('n_nasname').value = n.nasname || '';
+    document.getElementById('n_shortname').value = n.shortname || '';
+    document.getElementById('n_secret').value = n.secret || defaultNasSecret;
+    document.getElementById('n_ports').value = n.ports || defaultNasPort;
+    document.getElementById('n_desc').value = n.description || '';
+    document.getElementById('nasFormTitle').innerHTML = '<i class="fa fa-edit"></i> Edit NAS #' + (n.id || '');
+    document.getElementById('btnSaveNas').innerHTML = '<i class="fa fa-save"></i> Simpan Perubahan';
+    document.getElementById('btnCancelNas').classList.remove('hidden');
+    document.getElementById('n_nasname').focus();
+  }
+
+  function resetNasForm() {
+    document.getElementById('n_id').value = 0;
+    document.getElementById('n_nasname').value = '';
+    document.getElementById('n_shortname').value = '';
+    document.getElementById('n_secret').value = defaultNasSecret;
+    document.getElementById('n_ports').value = defaultNasPort;
+    document.getElementById('n_desc').value = '';
+    document.getElementById('nasFormTitle').innerHTML = '<i class="fa fa-plus-circle"></i> Tambah / Edit NAS';
+    document.getElementById('btnSaveNas').innerHTML = '<i class="fa fa-save"></i> Tambah NAS';
+    document.getElementById('btnCancelNas').classList.add('hidden');
+  }
+</script>
