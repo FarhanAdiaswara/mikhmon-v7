@@ -1,0 +1,195 @@
+<?php
+/*
+ * MIKHMON V3 — FreeRADIUS PDO Database Helper (Local Ubuntu & Remote MySQL/MariaDB)
+ */
+
+if (!function_exists('radius_config_path')) {
+  function radius_config_path()
+  {
+    return dirname(__DIR__) . '/include/radius_config.php';
+  }
+
+  function radius_default_config()
+  {
+    return array(
+      'enabled'        => false,
+      'db_host'        => '127.0.0.1',
+      'db_port'        => 3306,
+      'db_name'        => 'radius',
+      'db_user'        => 'radius',
+      'db_pass'        => '',
+      'radius_ip'      => '127.0.0.1',
+      'default_secret' => 'mikhmon123',
+      'coa_port'       => 3799,
+    );
+  }
+
+  function radius_load_config()
+  {
+    $cfg = radius_default_config();
+    $path = radius_config_path();
+    if (file_exists($path)) {
+      $radius_cfg = array();
+      include $path;
+      if (is_array($radius_cfg)) {
+        $cfg = array_merge($cfg, $radius_cfg);
+      }
+    }
+    return $cfg;
+  }
+
+  function radius_save_config($input)
+  {
+    $cfg = array_merge(radius_default_config(), $input);
+    $cfg['enabled']        = !empty($cfg['enabled']);
+    $cfg['db_host']        = trim((string)$cfg['db_host']);
+    $cfg['db_port']        = max(1, (int)$cfg['db_port']);
+    $cfg['db_name']        = trim((string)$cfg['db_name']);
+    $cfg['db_user']        = trim((string)$cfg['db_user']);
+    $cfg['db_pass']        = (string)$cfg['db_pass'];
+    $cfg['radius_ip']      = trim((string)$cfg['radius_ip']);
+    $cfg['default_secret'] = trim((string)$cfg['default_secret']);
+    $cfg['coa_port']       = max(1, (int)$cfg['coa_port']);
+
+    $php = "<?php\n";
+    $php .= "if (substr(\$_SERVER[\"REQUEST_URI\"], -17) == \"radius_config.php\") {\n";
+    $php .= "  header(\"Location:./\");\n  exit;\n}\n";
+    $php .= "\$radius_cfg = " . var_export($cfg, true) . ";\n";
+
+    return file_put_contents(radius_config_path(), $php) !== false;
+  }
+
+  /**
+   * Connect to FreeRADIUS MySQL/MariaDB database via PDO.
+   * Returns ['ok' => true, 'pdo' => PDO] or ['ok' => false, 'error' => string].
+   */
+  function radius_connect($overrideCfg = null)
+  {
+    if (!extension_loaded('pdo_mysql')) {
+      return array('ok' => false, 'error' => 'Ekstensi PHP pdo_mysql belum aktif.');
+    }
+
+    $cfg = is_array($overrideCfg) ? array_merge(radius_default_config(), $overrideCfg) : radius_load_config();
+    if (empty($cfg['db_host']) || empty($cfg['db_name']) || empty($cfg['db_user'])) {
+      return array('ok' => false, 'error' => 'Konfigurasi database RADIUS belum diisi.');
+    }
+
+    try {
+      $dsn = sprintf(
+        'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
+        $cfg['db_host'],
+        (int)$cfg['db_port'],
+        $cfg['db_name']
+      );
+      $pdo = new PDO($dsn, $cfg['db_user'], $cfg['db_pass'], array(
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_TIMEOUT            => 4,
+      ));
+      return array('ok' => true, 'pdo' => $pdo, 'config' => $cfg);
+    } catch (Exception $e) {
+      return array('ok' => false, 'error' => $e->getMessage());
+    }
+  }
+
+  /**
+   * Ensure custom metadata table mikhmon_profiles exists alongside FreeRADIUS tables.
+   */
+  function radius_ensure_meta_table($pdo)
+  {
+    $pdo->exec("
+      CREATE TABLE IF NOT EXISTS mikhmon_profiles (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        groupname VARCHAR(64) NOT NULL UNIQUE,
+        rate_limit VARCHAR(128) DEFAULT '',
+        validity VARCHAR(32) DEFAULT '',
+        shared_users INT DEFAULT 1,
+        price DECIMAL(12,2) DEFAULT 0,
+        selling_price DECIMAL(12,2) DEFAULT 0,
+        description VARCHAR(255) DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
+  }
+
+  /**
+   * Parse Mikhmon validity string (e.g. "30m", "2h", "1d", "7d", "1d12h") into seconds.
+   */
+  function radius_validity_to_seconds($str)
+  {
+    $str = strtolower(trim((string)$str));
+    if ($str === '' || $str === '0') {
+      return 0;
+    }
+    if (ctype_digit($str)) {
+      return (int)$str;
+    }
+    $total = 0;
+    if (preg_match_all('/(\d+)\s*([wdhms])/', $str, $matches, PREG_SET_ORDER)) {
+      foreach ($matches as $m) {
+        $val = (int)$m[1];
+        switch ($m[2]) {
+          case 'w': $total += $val * 604800; break;
+          case 'd': $total += $val * 86400; break;
+          case 'h': $total += $val * 3600; break;
+          case 'm': $total += $val * 60; break;
+          case 's': $total += $val; break;
+        }
+      }
+    }
+    return $total;
+  }
+
+  function radius_format_duration($seconds)
+  {
+    $seconds = (int)$seconds;
+    if ($seconds <= 0) return '0s';
+    $d = floor($seconds / 86400);
+    $h = floor(($seconds % 86400) / 3600);
+    $m = floor(($seconds % 3600) / 60);
+    $s = $seconds % 60;
+    $out = array();
+    if ($d > 0) $out[] = $d . 'd';
+    if ($h > 0) $out[] = $h . 'h';
+    if ($m > 0) $out[] = $m . 'm';
+    if ($s > 0 || empty($out)) $out[] = $s . 's';
+    return implode(' ', $out);
+  }
+
+  function radius_format_bytes($bytes)
+  {
+    $bytes = (float)$bytes;
+    $units = array('B', 'KB', 'MB', 'GB', 'TB');
+    $i = 0;
+    while ($bytes >= 1024 && $i < count($units) - 1) {
+      $bytes /= 1024;
+      $i++;
+    }
+    return round($bytes, 2) . ' ' . $units[$i];
+  }
+
+  function radius_is_linux()
+  {
+    return stripos(PHP_OS, 'Linux') !== false;
+  }
+
+  function radius_check_service()
+  {
+    if (!radius_is_linux()) {
+      return array('os' => PHP_OS, 'is_linux' => false, 'installed' => false, 'active' => false, 'sudo_ready' => false);
+    }
+    $installed = trim((string)@shell_exec('which freeradius 2>/dev/null')) !== '' || file_exists('/etc/freeradius/3.0/radiusd.conf');
+    $activeOut = trim((string)@shell_exec('systemctl is-active freeradius 2>/dev/null'));
+    if ($activeOut === '') {
+      $activeOut = trim((string)@shell_exec('sudo -n systemctl is-active freeradius 2>/dev/null'));
+    }
+    $sudoCheck = trim((string)@shell_exec('sudo -n -l 2>/dev/null | grep -i "install-radius.sh"'));
+    return array(
+      'os'         => PHP_OS,
+      'is_linux'   => true,
+      'installed'  => $installed,
+      'active'     => ($activeOut === 'active'),
+      'sudo_ready' => ($sudoCheck !== '' || (function_exists('posix_geteuid') && posix_geteuid() === 0)),
+    );
+  }
+}

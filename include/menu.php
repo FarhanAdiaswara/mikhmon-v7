@@ -120,6 +120,31 @@ if (!isset($_SESSION["mikhmon"])) {
   } elseif ($report == "selling" || $report == "resume-report") {
     $sselling = "active";
     $mpage = $_report;
+  } elseif ($radius == "setup") {
+    $sradius = "active";
+    $sradsetup = "active";
+    $radmenu = "menu-open";
+    $mpage = "RADIUS Setup";
+  } elseif ($radius == "nas") {
+    $sradius = "active";
+    $sradnas = "active";
+    $radmenu = "menu-open";
+    $mpage = "RADIUS NAS";
+  } elseif ($radius == "profiles") {
+    $sradius = "active";
+    $sradprof = "active";
+    $radmenu = "menu-open";
+    $mpage = "RADIUS Profiles";
+  } elseif ($radius == "users") {
+    $sradius = "active";
+    $sradusers = "active";
+    $radmenu = "menu-open";
+    $mpage = "RADIUS Users";
+  } elseif ($radius == "accounting") {
+    $sradius = "active";
+    $sradacct = "active";
+    $radmenu = "menu-open";
+    $mpage = "RADIUS Accounting";
   } elseif ($userprofile == "add") {
     $suserprof = "active";
     $sadduserprof = "active";
@@ -324,6 +349,18 @@ $themeToggleUrl = $cleanUrl . (strpos($cleanUrl, '?') !== false ? '&' : '?') . '
       <a href="./?hotspot=hosts&session=<?= $session; ?>" class="menu <?= $shosts; ?>"><i class="fa fa-laptop"></i><span><?= $_hosts ?></span></a>
       <a href="./?hotspot=ipbinding&session=<?= $session; ?>" class="menu <?= $sipbind; ?>"><i class="fa fa-address-book"></i><span><?= $_ip_bindings ?></span></a>
       <a href="./?hotspot=cookies&session=<?= $session; ?>" class="menu <?= $scookies; ?>"><i class="fa fa-hourglass"></i><span><?= $_hotspot_cookies ?></span></a>
+    </div>
+
+    <!--radius-->
+    <div class="dropdown-btn <?= $sradius; ?>">
+      <i class="fa fa-shield"></i><span>RADIUS</span><i class="fa fa-caret-down"></i>
+    </div>
+    <div class="dropdown-container <?= $radmenu; ?>">
+      <a href="./?radius=setup&session=<?= $session; ?>" class="<?= $sradsetup; ?>"><i class="fa fa-download"></i><span>Setup &amp; Installer</span></a>
+      <a href="./?radius=nas&session=<?= $session; ?>" class="<?= $sradnas; ?>"><i class="fa fa-server"></i><span>NAS Clients</span></a>
+      <a href="./?radius=profiles&session=<?= $session; ?>" class="<?= $sradprof; ?>"><i class="fa fa-pie-chart"></i><span>Profiles</span></a>
+      <a href="./?radius=users&session=<?= $session; ?>" class="<?= $sradusers; ?>"><i class="fa fa-users"></i><span>Users &amp; Generate</span></a>
+      <a href="./?radius=accounting&session=<?= $session; ?>" class="<?= $sradacct; ?>"><i class="fa fa-list-alt"></i><span>Active &amp; Accounting</span></a>
     </div>
 
     <a href="./?hotspot=quick-print&session=<?= $session; ?>" class="menu <?= $squick; ?>"><i class="fa fa-print"></i><span><?= $_quick_print ?></span></a>

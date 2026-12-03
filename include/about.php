@@ -98,6 +98,7 @@ if (!isset($_SESSION["mikhmon"])) {
       <li><b>Perbaikan tampilan tabel Report:</b> Mengubah header kolom <code>№</code> menjadi <code>No</code> pada Selling Report dan Print Report.</li>
       <li><b>Refactor UI Modern SaaS (Tailwind CSS):</b> Seluruh tampilan antarmuka (termasuk Login, Navbar/Sidebar, Dashboard, Report, Print Report, Settings, dan Highcharts) direfaktor ke Tailwind CSS lokal (offline-ready) dengan dukungan tema <b>Dark</b> (default) dan <b>Light</b>.</li>
       <li><b>Dukungan Dinamis ROS 6 &amp; ROS 7:</b> Script <code>on-login</code>, scheduler <code>Expire-Monitor</code>, serta parsing tanggal di Dashboard, Live Report, Selling Report, Print Report, Resume Report, User Log, dan Status Voucher kini otomatis mengenali format tanggal RouterOS v6 (<code>mmm/dd/YYYY</code>) maupun RouterOS v7 (<code>YYYY-MM-DD</code>).</li>
+      <li><b>Modul FreeRADIUS Lengkap (Ubuntu 1-Klik &amp; Remote DB):</b> Penambahan menu <b>RADIUS</b> (Setup &amp; 1-Klik Installer Ubuntu via <code>scripts/install-radius.sh</code>, Auto-Sync MikroTik <code>/radius</code> + CoA 3799, NAS Clients, RADIUS Profiles, Users &amp; Batch Voucher Generator, serta Active Sessions / Accounting dengan CoA Disconnect).</li>
     </ol>
 
     <h4 class="changelog-version"><i class="fa fa-tag"></i> Update 2026-05-08 &mdash; V3.20-ROS7 (Initial ROS7 Patch)</h4>

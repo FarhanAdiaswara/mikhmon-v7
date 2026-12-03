@@ -1,0 +1,350 @@
+<?php
+/*
+ * MIKHMON V3 — FreeRADIUS Users & Batch Voucher Generator
+ */
+session_start();
+error_reporting(0);
+if (!isset($_SESSION["mikhmon"])) {
+  header("Location:../admin.php?id=login");
+  exit;
+}
+
+include_once('./lib/radius_db.php');
+
+$conn = radius_connect();
+$msg = '';
+$msgType = '';
+
+function radius_rand_str($len, $charset)
+{
+  $pools = array(
+    'lower'  => 'abcdefghijkmnopqrstuvwxyz',
+    'upper'  => 'ABCDEFGHJKLMNPQRSTUVWXYZ',
+    'num'    => '23456789',
+    'mix'    => 'abcdefghijkmnopqrstuvwxyz23456789',
+    'mixup'  => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
+  );
+  $chars = isset($pools[$charset]) ? $pools[$charset] : $pools['mix'];
+  $max = strlen($chars) - 1;
+  $out = '';
+  for ($i = 0; $i < $len; $i++) {
+    $out .= $chars[mt_rand(0, $max)];
+  }
+  return $out;
+}
+
+if ($conn['ok']) {
+  $pdo = $conn['pdo'];
+  radius_ensure_meta_table($pdo);
+
+  // Add Single User
+  if (isset($_POST['add_user'])) {
+    $uname = trim($_POST['username']);
+    $upass = trim($_POST['password']);
+    $uprof = trim($_POST['profile']);
+
+    if ($uname !== '' && $upass !== '') {
+      try {
+        $pdo->beginTransaction();
+        $pdo->prepare("DELETE FROM radcheck WHERE username = ? AND attribute = 'Cleartext-Password'")->execute(array($uname));
+        $pdo->prepare("INSERT INTO radcheck (username, attribute, op, value) VALUES (?, 'Cleartext-Password', ':=', ?)")->execute(array($uname, $upass));
+        $pdo->prepare('DELETE FROM radusergroup WHERE username = ?')->execute(array($uname));
+        if ($uprof !== '') {
+          $pdo->prepare('INSERT INTO radusergroup (username, groupname, priority) VALUES (?, ?, 1)')->execute(array($uname, $uprof));
+        }
+        $pdo->commit();
+        $msg = 'User RADIUS <b>' . htmlspecialchars($uname) . '</b> berhasil ditambahkan.';
+        $msgType = 'success';
+      } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $msg = 'Gagal menambah user: ' . htmlspecialchars($e->getMessage());
+        $msgType = 'error';
+      }
+    }
+  }
+
+  // Generate Batch Vouchers
+  if (isset($_POST['gen_users'])) {
+    $qty     = max(1, min(500, (int)$_POST['qty']));
+    $mode    = ($_POST['mode'] === 'up') ? 'up' : 'vc';
+    $len     = max(4, min(12, (int)$_POST['length']));
+    $prefix  = preg_replace('/[^a-zA-Z0-9_-]/', '', trim($_POST['prefix']));
+    $charset = trim($_POST['charset']);
+    $uprof   = trim($_POST['profile']);
+
+    try {
+      $pdo->beginTransaction();
+      $insCheck = $pdo->prepare("INSERT INTO radcheck (username, attribute, op, value) VALUES (?, 'Cleartext-Password', ':=', ?)");
+      $insGroup = $pdo->prepare('INSERT INTO radusergroup (username, groupname, priority) VALUES (?, ?, 1)');
+      $chkExist = $pdo->prepare('SELECT COUNT(*) FROM radcheck WHERE username = ?');
+
+      $created = 0;
+      $attempts = 0;
+      while ($created < $qty && $attempts < $qty * 5) {
+        $attempts++;
+        $u = $prefix . radius_rand_str($len, $charset);
+        $chkExist->execute(array($u));
+        if ((int)$chkExist->fetchColumn() > 0) continue;
+        $p = ($mode === 'vc') ? $u : radius_rand_str($len, $charset);
+        $insCheck->execute(array($u, $p));
+        if ($uprof !== '') {
+          $insGroup->execute(array($u, $uprof));
+        }
+        $created++;
+      }
+      $pdo->commit();
+      $msg = 'Berhasil generate <b>' . $created . '</b> voucher RADIUS' . ($uprof !== '' ? ' (Profile: ' . htmlspecialchars($uprof) . ')' : '') . '.';
+      $msgType = 'success';
+    } catch (Exception $e) {
+      if ($pdo->inTransaction()) $pdo->rollBack();
+      $msg = 'Gagal generate voucher: ' . htmlspecialchars($e->getMessage());
+      $msgType = 'error';
+    }
+  }
+
+  // Delete single user
+  if (isset($_GET['del_user']) && trim($_GET['del_user']) !== '') {
+    $delU = trim($_GET['del_user']);
+    try {
+      $pdo->beginTransaction();
+      $pdo->prepare('DELETE FROM radcheck WHERE username = ?')->execute(array($delU));
+      $pdo->prepare('DELETE FROM radreply WHERE username = ?')->execute(array($delU));
+      $pdo->prepare('DELETE FROM radusergroup WHERE username = ?')->execute(array($delU));
+      $pdo->commit();
+      echo "<script>window.location='./?radius=users&session=" . $session . "'</script>";
+      exit;
+    } catch (Exception $e) {
+      if ($pdo->inTransaction()) $pdo->rollBack();
+      $msg = 'Gagal menghapus user: ' . htmlspecialchars($e->getMessage());
+      $msgType = 'error';
+    }
+  }
+
+  $profiles = $pdo->query('SELECT groupname FROM mikhmon_profiles ORDER BY groupname ASC')->fetchAll();
+  $filterProf = isset($_GET['profile']) ? trim($_GET['profile']) : '';
+
+  if ($filterProf !== '') {
+    $st = $pdo->prepare("
+      SELECT rc.id, rc.username, rc.value AS password, rug.groupname
+      FROM radcheck rc
+      LEFT JOIN radusergroup rug ON rug.username = rc.username
+      WHERE rc.attribute = 'Cleartext-Password' AND rug.groupname = ?
+      ORDER BY rc.id DESC LIMIT 500
+    ");
+    $st->execute(array($filterProf));
+    $users = $st->fetchAll();
+  } else {
+    $users = $pdo->query("
+      SELECT rc.id, rc.username, rc.value AS password, rug.groupname
+      FROM radcheck rc
+      LEFT JOIN radusergroup rug ON rug.username = rc.username
+      WHERE rc.attribute = 'Cleartext-Password'
+      ORDER BY rc.id DESC LIMIT 500
+    ")->fetchAll();
+  }
+} else {
+  $profiles = array();
+  $users = array();
+  $filterProf = '';
+}
+?>
+
+<div class="space-y-4">
+  <?php if (!$conn['ok']) { ?>
+    <div class="card">
+      <div class="card-body text-center py-10 space-y-3">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-500 flex items-center justify-center text-2xl">
+          <i class="fa fa-database"></i>
+        </div>
+        <h3 class="text-base font-bold text-slate-800 dark:text-white">Database FreeRADIUS Belum Terhubung</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto"><?= htmlspecialchars($conn['error']); ?></p>
+        <a href="./?radius=setup&session=<?= $session; ?>" class="btn bg-primary px-4 py-2"><i class="fa fa-cog"></i> Buka RADIUS Setup</a>
+      </div>
+    </div>
+  <?php } else { ?>
+    <?php if ($msg !== '') { ?>
+      <div class="px-4 py-3 rounded-xl text-xs font-medium border <?= $msgType === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'; ?>">
+        <?= $msg; ?>
+      </div>
+    <?php } ?>
+
+    <div class="grid grid-cols-12 gap-4 items-start">
+      <!-- Left: Add Single User + Batch Generate -->
+      <div class="col-span-12 lg:col-span-4 space-y-4">
+        <div class="card mb-0">
+          <div class="card-header">
+            <h3><i class="fa fa-user-plus"></i> Tambah User RADIUS</h3>
+          </div>
+          <div class="card-body">
+            <form method="post" action="" class="space-y-3">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Username</label>
+                  <input type="text" name="username" class="form-control" required>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Password</label>
+                  <input type="text" name="password" class="form-control" required>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Profile</label>
+                <select name="profile" class="form-control">
+                  <option value="">-- Tanpa Profile --</option>
+                  <?php foreach ($profiles as $p) {
+                    echo '<option value="' . htmlspecialchars($p['groupname']) . '">' . htmlspecialchars($p['groupname']) . '</option>';
+                  } ?>
+                </select>
+              </div>
+              <button type="submit" name="add_user" class="btn bg-primary w-full py-2"><i class="fa fa-save"></i> Tambah User</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card mb-0">
+          <div class="card-header">
+            <h3><i class="fa fa-magic"></i> Generate Voucher RADIUS</h3>
+          </div>
+          <div class="card-body">
+            <form method="post" action="" class="space-y-3">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Qty (1-500)</label>
+                  <input type="number" name="qty" class="form-control" value="10" min="1" max="500" required>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Mode</label>
+                  <select name="mode" class="form-control">
+                    <option value="vc">Username = Password</option>
+                    <option value="up">Username &amp; Password</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Prefix</label>
+                  <input type="text" name="prefix" class="form-control" placeholder="vc-">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Panjang</label>
+                  <input type="number" name="length" class="form-control" value="6" min="4" max="12">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Karakter</label>
+                  <select name="charset" class="form-control">
+                    <option value="mix">abc234</option>
+                    <option value="mixup">ABC234</option>
+                    <option value="lower">abcd</option>
+                    <option value="upper">ABCD</option>
+                    <option value="num">2345</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Profile</label>
+                <select name="profile" class="form-control" required>
+                  <option value="">-- Pilih Profile --</option>
+                  <?php foreach ($profiles as $p) {
+                    echo '<option value="' . htmlspecialchars($p['groupname']) . '">' . htmlspecialchars($p['groupname']) . '</option>';
+                  } ?>
+                </select>
+              </div>
+              <button type="submit" name="gen_users" class="btn bg-success w-full py-2"><i class="fa fa-magic"></i> Generate Voucher</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: User List -->
+      <div class="col-span-12 lg:col-span-8">
+        <div class="card mb-0">
+          <div class="card-header">
+            <h3><i class="fa fa-users"></i> Daftar RADIUS Users (<?= count($users); ?>)</h3>
+          </div>
+          <div class="card-body space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="filterTable" type="text" class="form-control max-w-[200px]" placeholder="Search user...">
+              <select class="form-control max-w-[180px]" onchange="window.location='./?radius=users'+(this.value ? '&profile='+encodeURIComponent(this.value) : '')+'&session=<?= $session; ?>'">
+                <option value="">Semua Profile</option>
+                <?php foreach ($profiles as $p) {
+                  $sel = ($filterProf === $p['groupname']) ? 'selected' : '';
+                  echo '<option value="' . htmlspecialchars($p['groupname']) . '" ' . $sel . '>' . htmlspecialchars($p['groupname']) . '</option>';
+                } ?>
+              </select>
+              <button type="button" class="btn bg-primary" onclick="exportRadiusCSV()"><i class="fa fa-download"></i> CSV</button>
+            </div>
+
+            <div class="overflow box-bordered" style="max-height: 70vh;">
+              <table id="dataTable" class="table table-bordered table-hover text-nowrap">
+                <thead>
+                  <tr>
+                    <th class="w-12 text-center">Aksi</th>
+                    <th>No</th>
+                    <th>Username</th>
+                    <th>Password</th>
+                    <th>Profile</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php if (count($users) === 0) { ?>
+                    <tr><td colspan="5" class="text-center py-6 text-slate-400">Belum ada user RADIUS.</td></tr>
+                  <?php } else {
+                    $no = 1;
+                    foreach ($users as $u) { ?>
+                      <tr>
+                        <td class="text-center">
+                          <i class="fa fa-trash text-danger pointer" title="Hapus User"
+                             onclick="mikhmonConfirmDelete('Yakin ingin menghapus user RADIUS <b><?= htmlspecialchars($u['username']); ?></b>?', function(){ window.location='./?radius=users&del_user=<?= urlencode($u['username']); ?>&session=<?= $session; ?>'; })"></i>
+                        </td>
+                        <td><?= $no++; ?></td>
+                        <td class="font-mono font-semibold"><?= htmlspecialchars($u['username']); ?></td>
+                        <td class="font-mono"><?= htmlspecialchars($u['password']); ?></td>
+                        <td>
+                          <?php if (!empty($u['groupname'])) { ?>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"><?= htmlspecialchars($u['groupname']); ?></span>
+                          <?php } else { ?>
+                            <span class="text-slate-400">-</span>
+                          <?php } ?>
+                        </td>
+                      </tr>
+                  <?php }
+                  } ?>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  <?php } ?>
+</div>
+
+<script>
+  $(document).ready(function() {
+    $("#filterTable").on("keyup", function() {
+      var val = $(this).val().toLowerCase();
+      $("#dataTable tbody tr").filter(function() {
+        $(this).toggle($(this).text().toLowerCase().indexOf(val) > -1);
+      });
+    });
+  });
+
+  function exportRadiusCSV() {
+    var csv = ['Username,Password,Profile'];
+    $('#dataTable tbody tr:visible').each(function() {
+      var cols = $(this).find('td');
+      if (cols.length >= 5) {
+        csv.push([
+          '"' + $(cols[2]).text().trim().replace(/"/g, '""') + '"',
+          '"' + $(cols[3]).text().trim().replace(/"/g, '""') + '"',
+          '"' + $(cols[4]).text().trim().replace(/"/g, '""') + '"'
+        ].join(','));
+      }
+    });
+    var blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'radius-users.csv';
+    a.click();
+  }
+</script>

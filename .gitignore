@@ -1,8 +1,9 @@
 # Node / Tailwind build dependencies (compiled css/tailwind.min.css is committed for offline use)
 node_modules/
 
-# Local router credentials & temporary voucher cache
+# Local router & RADIUS credentials & temporary voucher cache
 include/config.php
+include/radius_config.php
 voucher/temp.php
 img/logo-*.png
 

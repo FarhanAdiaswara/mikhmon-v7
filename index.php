@@ -120,6 +120,7 @@ if (!isset($_SESSION["mikhmon"])) {
   $report = $_GET['report'];
   $removereport = $_GET['remove-report'];
   $minterface = $_GET['interface'];
+  $radius = isset($_GET['radius']) ? $_GET['radius'] : '';
 
 
   $pagehotspot = array('users', 'hosts', 'ipbinding', 'cookies', 'log', 'dhcp-leases');
@@ -499,6 +500,19 @@ if (!isset($_SESSION["mikhmon"])) {
     echo "<b class='cl-w'><i class='fa fa-circle-o-notch fa-spin' style='font-size:24px'></i> Processing...</b>";
 
     include_once('./process/pscheduler.php');
+  }
+
+  // FreeRADIUS module
+  elseif ($radius == "setup") {
+    include_once('./radius/setup.php');
+  } elseif ($radius == "nas") {
+    include_once('./radius/nas.php');
+  } elseif ($radius == "profiles") {
+    include_once('./radius/profiles.php');
+  } elseif ($radius == "users") {
+    include_once('./radius/users.php');
+  } elseif ($radius == "accounting") {
+    include_once('./radius/accounting.php');
   }
 
 ?>

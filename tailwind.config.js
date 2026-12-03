@@ -8,6 +8,7 @@ module.exports = {
     './hotspot/**/*.php',
     './include/**/*.php',
     './process/**/*.php',
+    './radius/**/*.php',
     './report/**/*.php',
     './settings/**/*.php',
     './status/**/*.php',

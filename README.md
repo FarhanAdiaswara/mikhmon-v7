@@ -66,7 +66,21 @@ chmod 666 include/config.php
 2. Klik tombol **Set EXP** di bagian header untuk membuat scheduler `Expire-Monitor` otomatis di MikroTik (kompatibel ROS 6 & ROS 7).
 3. Untuk User Profile yang sudah ada sebelumnya, buka masing-masing profile lalu klik **Save** agar script `on-login` terbaru terpasang di MikroTik.
 
-### 6. (Opsional) Modifikasi / Rebuild Tailwind CSS
+### 6. (Opsional) Install & Aktifkan FreeRADIUS di Ubuntu Server
+Jika Anda ingin menggunakan autentikasi terpusat dengan **FreeRADIUS + MariaDB** (mendukung instalasi 1-klik di Ubuntu 20.04/22.04/24.04 sekaligus manajemen remote DB):
+
+1. **Aktifkan izin 1-klik dari Web UI (cukup dijalankan sekali di SSH Ubuntu):**
+   ```bash
+   sudo bash scripts/setup-sudoers.sh
+   ```
+   Lalu buka menu **RADIUS -> Setup & Installer** di Mikhmon dan klik **Install FreeRADIUS Sekarang**.
+2. **Atau install langsung lewat terminal Ubuntu:**
+   ```bash
+   sudo bash scripts/install-radius.sh --db-pass=PasswordDBKuat --secret=mikhmon123 --allow-remote-db=1
+   ```
+3. Setelah terinstall, di menu **RADIUS -> Setup & Installer**, pilih Hotspot Server Profile lalu klik **Sync RADIUS ke MikroTik Sekarang** (otomatis mengisi `/radius`, mengaktifkan CoA port `3799`, `use-radius=yes`, dan mendaftarkan NAS MikroTik).
+
+### 7. (Opsional) Modifikasi / Rebuild Tailwind CSS
 File `css/tailwind.min.css` sudah tersedia dalam bentuk siap pakai (offline), sehingga Anda **tidak perlu** menginstall Node.js untuk menjalankan aplikasi.
 
 Jika ingin mengedit tampilan/class Tailwind di `src/input.css` atau file PHP:
