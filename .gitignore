@@ -1,0 +1,12 @@
+# Node / Tailwind build dependencies (compiled css/tailwind.min.css is committed for offline use)
+node_modules/
+
+# Local router credentials & temporary voucher cache
+include/config.php
+voucher/temp.php
+img/logo-*.png
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+*.log
