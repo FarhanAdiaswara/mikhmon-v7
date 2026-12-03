@@ -162,42 +162,89 @@ if ($conn['ok']) {
     }
   }
 
-  $profiles = $pdo->query('SELECT groupname FROM mikhmon_profiles ORDER BY groupname ASC')->fetchAll();
-  $commentBatches = $pdo->query("
-    SELECT mv.comment, COALESCE(MAX(rug.groupname), '') AS groupname, COUNT(*) AS qty
-    FROM mikhmon_rad_vouchers mv
-    INNER JOIN radcheck rc ON rc.username = mv.username AND rc.attribute = 'Cleartext-Password'
-    LEFT JOIN radusergroup rug ON rug.username = mv.username
-    WHERE mv.comment <> ''
-    GROUP BY mv.comment
-    ORDER BY MAX(mv.id) DESC
-    LIMIT 100
-  ")->fetchAll();
-
+  $profiles = array();
+  $commentBatches = array();
+  $users = array();
   $filterProf = isset($_GET['profile']) ? trim($_GET['profile']) : '';
   $filterComm = isset($_GET['comment']) ? trim($_GET['comment']) : '';
 
-  $sqlUsers = "
-    SELECT rc.id, rc.username, rc.value AS password, rug.groupname,
-           COALESCE(mv.comment, '') AS comment, COALESCE(mv.mode, '') AS mode
-    FROM radcheck rc
-    LEFT JOIN radusergroup rug ON rug.username = rc.username
-    LEFT JOIN mikhmon_rad_vouchers mv ON mv.username = rc.username
-    WHERE rc.attribute = 'Cleartext-Password'
-  ";
-  $params = array();
-  if ($filterComm !== '') {
-    $sqlUsers .= " AND mv.comment = ?";
-    $params[] = $filterComm;
+  try {
+    $profiles = $pdo->query('SELECT groupname FROM mikhmon_profiles ORDER BY groupname ASC')->fetchAll();
+
+    // Load voucher metadata independently (avoids any cross-table collation conflicts)
+    $metaRows = $pdo->query('SELECT id, username, comment, mode FROM mikhmon_rad_vouchers ORDER BY id DESC')->fetchAll();
+    $metaByUser = array();
+    foreach ($metaRows as $mr) {
+      $metaByUser[$mr['username']] = $mr;
+    }
+
+    // Load FreeRADIUS users + group (both tables come from FreeRADIUS schema)
+    if ($filterProf !== '') {
+      $stU = $pdo->prepare("
+        SELECT rc.id, rc.username, rc.value AS password, rug.groupname
+        FROM radcheck rc
+        LEFT JOIN radusergroup rug ON rug.username = rc.username
+        WHERE rc.attribute = 'Cleartext-Password' AND rug.groupname = ?
+        ORDER BY rc.id DESC LIMIT 1000
+      ");
+      $stU->execute(array($filterProf));
+      $allUsers = $stU->fetchAll();
+    } else {
+      $allUsers = $pdo->query("
+        SELECT rc.id, rc.username, rc.value AS password, rug.groupname
+        FROM radcheck rc
+        LEFT JOIN radusergroup rug ON rug.username = rc.username
+        WHERE rc.attribute = 'Cleartext-Password'
+        ORDER BY rc.id DESC LIMIT 1000
+      ")->fetchAll();
+    }
+
+    // Build comment batch dropdown list & attach comment/mode metadata
+    $batchAgg = array();
+    $allRadUsersForBatch = ($filterProf !== '') ? $pdo->query("
+      SELECT rc.username, rug.groupname
+      FROM radcheck rc
+      LEFT JOIN radusergroup rug ON rug.username = rc.username
+      WHERE rc.attribute = 'Cleartext-Password'
+    ")->fetchAll() : $allUsers;
+
+    foreach ($allRadUsersForBatch as $ru) {
+      $unameKey = $ru['username'];
+      if (isset($metaByUser[$unameKey]) && $metaByUser[$unameKey]['comment'] !== '') {
+        $cKey = $metaByUser[$unameKey]['comment'];
+        if (!isset($batchAgg[$cKey])) {
+          $batchAgg[$cKey] = array(
+            'comment'   => $cKey,
+            'groupname' => isset($ru['groupname']) ? (string)$ru['groupname'] : '',
+            'qty'       => 0,
+            'max_id'    => (int)$metaByUser[$unameKey]['id'],
+          );
+        }
+        $batchAgg[$cKey]['qty']++;
+        if ((int)$metaByUser[$unameKey]['id'] > $batchAgg[$cKey]['max_id']) {
+          $batchAgg[$cKey]['max_id'] = (int)$metaByUser[$unameKey]['id'];
+        }
+      }
+    }
+    usort($batchAgg, function ($a, $b) {
+      return $b['max_id'] - $a['max_id'];
+    });
+    $commentBatches = array_slice($batchAgg, 0, 100);
+
+    foreach ($allUsers as $uRow) {
+      $uk = $uRow['username'];
+      $uRow['comment'] = isset($metaByUser[$uk]) ? $metaByUser[$uk]['comment'] : '';
+      $uRow['mode']    = isset($metaByUser[$uk]) ? $metaByUser[$uk]['mode'] : '';
+      if ($filterComm !== '' && $uRow['comment'] !== $filterComm) {
+        continue;
+      }
+      $users[] = $uRow;
+      if (count($users) >= 500) break;
+    }
+  } catch (Exception $e) {
+    $msg = 'Gagal memuat data user RADIUS: ' . htmlspecialchars($e->getMessage());
+    $msgType = 'error';
   }
-  if ($filterProf !== '') {
-    $sqlUsers .= " AND rug.groupname = ?";
-    $params[] = $filterProf;
-  }
-  $sqlUsers .= " ORDER BY rc.id DESC LIMIT 500";
-  $st = $pdo->prepare($sqlUsers);
-  $st->execute($params);
-  $users = $st->fetchAll();
 } else {
   $profiles = array();
   $commentBatches = array();

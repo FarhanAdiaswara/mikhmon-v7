@@ -97,6 +97,22 @@ if (!function_exists('radius_config_path')) {
    */
   function radius_ensure_meta_table($pdo)
   {
+    $charset = 'utf8mb4';
+    $collate = 'utf8mb4_unicode_ci';
+    try {
+      $colInfo = $pdo->query("
+        SELECT CHARACTER_SET_NAME, COLLATION_NAME
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'radcheck' AND COLUMN_NAME = 'username'
+        LIMIT 1
+      ")->fetch();
+      if ($colInfo && !empty($colInfo['CHARACTER_SET_NAME']) && !empty($colInfo['COLLATION_NAME'])) {
+        $charset = preg_replace('/[^a-zA-Z0-9_]/', '', $colInfo['CHARACTER_SET_NAME']);
+        $collate = preg_replace('/[^a-zA-Z0-9_]/', '', $colInfo['COLLATION_NAME']);
+      }
+    } catch (Exception $e) {
+    }
+
     $pdo->exec("
       CREATE TABLE IF NOT EXISTS mikhmon_profiles (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -109,7 +125,7 @@ if (!function_exists('radius_config_path')) {
         selling_price DECIMAL(12,2) DEFAULT 0,
         description VARCHAR(255) DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collate}
     ");
 
     // Auto-migrate existing installations missing mikrotik_group column
@@ -127,8 +143,19 @@ if (!function_exists('radius_config_path')) {
         mode VARCHAR(8) DEFAULT 'vc',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_comment (comment)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collate}
     ");
+
+    // Auto-align collations on existing tables to prevent MariaDB 1267 Illegal mix of collations
+    try {
+      foreach (array('mikhmon_profiles', 'mikhmon_rad_vouchers') as $tbl) {
+        $tInfo = $pdo->query("SHOW TABLE STATUS LIKE '{$tbl}'")->fetch();
+        if ($tInfo && !empty($tInfo['Collation']) && $tInfo['Collation'] !== $collate) {
+          $pdo->exec("ALTER TABLE {$tbl} CONVERT TO CHARACTER SET {$charset} COLLATE {$collate}");
+        }
+      }
+    } catch (Exception $e) {
+    }
   }
 
   /**

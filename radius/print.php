@@ -4,7 +4,6 @@
  */
 session_start();
 error_reporting(0);
-ob_start("ob_gzhandler");
 
 if (!isset($_SESSION["mikhmon"])) {
   header("Location:../admin.php?id=login");
@@ -32,50 +31,104 @@ $prof    = isset($_GET['profile']) ? trim($_GET['profile']) : '';
 $conn = radius_connect();
 $rows = array();
 $titleSuffix = 'RADIUS';
+$printErr = '';
 
 if ($conn['ok']) {
-  $pdo = $conn['pdo'];
-  radius_ensure_meta_table($pdo);
+  try {
+    $pdo = $conn['pdo'];
+    radius_ensure_meta_table($pdo);
 
-  $baseSql = "
-    SELECT
-      rc.id,
-      rc.username,
-      rc.value AS password,
-      COALESCE(rug.groupname, '') AS profile,
-      COALESCE(mv.comment, '') AS comment,
-      COALESCE(mv.mode, '') AS mode,
-      COALESCE(mp.validity, '') AS validity,
-      COALESCE(mp.rate_limit, '') AS rate_limit,
-      COALESCE(mp.shared_users, 1) AS shared_users,
-      COALESCE(mp.price, 0) AS price,
-      COALESCE(mp.selling_price, 0) AS selling_price
-    FROM radcheck rc
-    LEFT JOIN radusergroup rug ON rug.username = rc.username
-    LEFT JOIN mikhmon_profiles mp ON mp.groupname = rug.groupname
-    LEFT JOIN mikhmon_rad_vouchers mv ON mv.username = rc.username
-    WHERE rc.attribute = 'Cleartext-Password'
-  ";
+    // Load profile & voucher metadata independently (avoids cross-table collation errors)
+    $profMap = array();
+    foreach ($pdo->query('SELECT * FROM mikhmon_profiles')->fetchAll() as $pr) {
+      $profMap[$pr['groupname']] = $pr;
+    }
 
-  if ($userp !== '') {
-    $st = $pdo->prepare($baseSql . " AND rc.username = ? LIMIT 1");
-    $st->execute(array($userp));
-    $rows = $st->fetchAll();
-    $titleSuffix = $userp;
-  } elseif ($comm !== '') {
-    $st = $pdo->prepare($baseSql . " AND mv.comment = ? ORDER BY rc.id ASC");
-    $st->execute(array($comm));
-    $rows = $st->fetchAll();
-    $titleSuffix = $comm;
-  } elseif ($prof !== '') {
-    $st = $pdo->prepare($baseSql . " AND rug.groupname = ? ORDER BY rc.id ASC LIMIT 500");
-    $st->execute(array($prof));
-    $rows = $st->fetchAll();
-    $titleSuffix = $prof;
-  } else {
-    $rows = $pdo->query($baseSql . " ORDER BY rc.id DESC LIMIT 500")->fetchAll();
-    $titleSuffix = 'ALL';
+    $metaMap = array();
+    $commentUsers = array();
+    if ($comm !== '') {
+      $stM = $pdo->prepare('SELECT username, comment, mode FROM mikhmon_rad_vouchers WHERE comment = ? ORDER BY id ASC');
+      $stM->execute(array($comm));
+      foreach ($stM->fetchAll() as $mr) {
+        $metaMap[$mr['username']] = $mr;
+        $commentUsers[] = $mr['username'];
+      }
+    } else {
+      foreach ($pdo->query('SELECT username, comment, mode FROM mikhmon_rad_vouchers')->fetchAll() as $mr) {
+        $metaMap[$mr['username']] = $mr;
+      }
+    }
+
+    $radRows = array();
+    if ($userp !== '') {
+      $st = $pdo->prepare("
+        SELECT rc.id, rc.username, rc.value AS password, COALESCE(rug.groupname, '') AS profile
+        FROM radcheck rc
+        LEFT JOIN radusergroup rug ON rug.username = rc.username
+        WHERE rc.attribute = 'Cleartext-Password' AND rc.username = ?
+        LIMIT 1
+      ");
+      $st->execute(array($userp));
+      $radRows = $st->fetchAll();
+      $titleSuffix = $userp;
+    } elseif ($comm !== '') {
+      $titleSuffix = $comm;
+      if (count($commentUsers) > 0) {
+        $placeholders = implode(',', array_fill(0, count($commentUsers), '?'));
+        $st = $pdo->prepare("
+          SELECT rc.id, rc.username, rc.value AS password, COALESCE(rug.groupname, '') AS profile
+          FROM radcheck rc
+          LEFT JOIN radusergroup rug ON rug.username = rc.username
+          WHERE rc.attribute = 'Cleartext-Password' AND rc.username IN ({$placeholders})
+          ORDER BY rc.id ASC
+        ");
+        $st->execute($commentUsers);
+        $radRows = $st->fetchAll();
+      }
+    } elseif ($prof !== '') {
+      $st = $pdo->prepare("
+        SELECT rc.id, rc.username, rc.value AS password, COALESCE(rug.groupname, '') AS profile
+        FROM radcheck rc
+        LEFT JOIN radusergroup rug ON rug.username = rc.username
+        WHERE rc.attribute = 'Cleartext-Password' AND rug.groupname = ?
+        ORDER BY rc.id ASC LIMIT 500
+      ");
+      $st->execute(array($prof));
+      $radRows = $st->fetchAll();
+      $titleSuffix = $prof;
+    } else {
+      $radRows = $pdo->query("
+        SELECT rc.id, rc.username, rc.value AS password, COALESCE(rug.groupname, '') AS profile
+        FROM radcheck rc
+        LEFT JOIN radusergroup rug ON rug.username = rc.username
+        WHERE rc.attribute = 'Cleartext-Password'
+        ORDER BY rc.id DESC LIMIT 500
+      ")->fetchAll();
+      $titleSuffix = 'ALL';
+    }
+
+    foreach ($radRows as $rr) {
+      $pInfo = isset($profMap[$rr['profile']]) ? $profMap[$rr['profile']] : array();
+      $mInfo = isset($metaMap[$rr['username']]) ? $metaMap[$rr['username']] : array();
+      $rows[] = array(
+        'id'            => $rr['id'],
+        'username'      => $rr['username'],
+        'password'      => $rr['password'],
+        'profile'       => $rr['profile'],
+        'comment'       => isset($mInfo['comment']) ? $mInfo['comment'] : '',
+        'mode'          => isset($mInfo['mode']) ? $mInfo['mode'] : '',
+        'validity'      => isset($pInfo['validity']) ? $pInfo['validity'] : '',
+        'rate_limit'    => isset($pInfo['rate_limit']) ? $pInfo['rate_limit'] : '',
+        'shared_users'  => isset($pInfo['shared_users']) ? $pInfo['shared_users'] : 1,
+        'price'         => isset($pInfo['price']) ? $pInfo['price'] : 0,
+        'selling_price' => isset($pInfo['selling_price']) ? $pInfo['selling_price'] : 0,
+      );
+    }
+  } catch (Exception $e) {
+    $printErr = $e->getMessage();
   }
+} else {
+  $printErr = $conn['error'];
 }
 
 $logo = "../img/logo-" . $session . ".png";
@@ -149,7 +202,11 @@ table.voucher {
 <?php if ($TotalReg === 0) { ?>
   <div style="padding:24px;font-family:sans-serif;text-align:center;">
     <h3>Tidak ada voucher RADIUS yang ditemukan untuk dicetak.</h3>
-    <p style="color:#666;font-size:13px;">Pastikan database RADIUS terhubung dan pilihan Comment / Profile / User memiliki voucher.</p>
+    <?php if ($printErr !== '') { ?>
+      <p style="color:#dc2626;font-size:13px;"><?= htmlspecialchars($printErr); ?></p>
+    <?php } else { ?>
+      <p style="color:#666;font-size:13px;">Pastikan database RADIUS terhubung dan pilihan Comment / Profile / User memiliki voucher.</p>
+    <?php } ?>
   </div>
 <?php } else {
   for ($i = 0; $i < $TotalReg; $i++) {
