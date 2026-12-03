@@ -14,6 +14,8 @@ include_once('./lib/radius_db.php');
 $conn = radius_connect();
 $msg = '';
 $msgType = '';
+$lastBatchComment = '';
+$lastSingleUser = '';
 
 function radius_rand_str($len, $charset)
 {
@@ -42,6 +44,8 @@ if ($conn['ok']) {
     $uname = trim($_POST['username']);
     $upass = trim($_POST['password']);
     $uprof = trim($_POST['profile']);
+    $ucomm = trim(isset($_POST['comment']) ? $_POST['comment'] : '');
+    $umode = ($uname === $upass) ? 'vc' : 'up';
 
     if ($uname !== '' && $upass !== '') {
       try {
@@ -52,7 +56,10 @@ if ($conn['ok']) {
         if ($uprof !== '') {
           $pdo->prepare('INSERT INTO radusergroup (username, groupname, priority) VALUES (?, ?, 1)')->execute(array($uname, $uprof));
         }
+        $pdo->prepare('INSERT INTO mikhmon_rad_vouchers (username, comment, mode) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE comment = VALUES(comment), mode = VALUES(mode)')
+            ->execute(array($uname, $ucomm, $umode));
         $pdo->commit();
+        $lastSingleUser = $uname;
         $msg = 'User RADIUS <b>' . htmlspecialchars($uname) . '</b> berhasil ditambahkan.';
         $msgType = 'success';
       } catch (Exception $e) {
@@ -71,11 +78,14 @@ if ($conn['ok']) {
     $prefix  = preg_replace('/[^a-zA-Z0-9_-]/', '', trim($_POST['prefix']));
     $charset = trim($_POST['charset']);
     $uprof   = trim($_POST['profile']);
+    $customC = preg_replace('/[^a-zA-Z0-9._-]/', '', trim(isset($_POST['comment']) ? $_POST['comment'] : ''));
+    $batchComment = $mode . '-' . mt_rand(100, 999) . '-' . date('m.d.y') . ($customC !== '' ? '-' . $customC : '');
 
     try {
       $pdo->beginTransaction();
       $insCheck = $pdo->prepare("INSERT INTO radcheck (username, attribute, op, value) VALUES (?, 'Cleartext-Password', ':=', ?)");
       $insGroup = $pdo->prepare('INSERT INTO radusergroup (username, groupname, priority) VALUES (?, ?, 1)');
+      $insMeta  = $pdo->prepare('INSERT INTO mikhmon_rad_vouchers (username, comment, mode) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE comment = VALUES(comment), mode = VALUES(mode)');
       $chkExist = $pdo->prepare('SELECT COUNT(*) FROM radcheck WHERE username = ?');
 
       $created = 0;
@@ -90,10 +100,14 @@ if ($conn['ok']) {
         if ($uprof !== '') {
           $insGroup->execute(array($u, $uprof));
         }
+        $insMeta->execute(array($u, $batchComment, $mode));
         $created++;
       }
       $pdo->commit();
-      $msg = 'Berhasil generate <b>' . $created . '</b> voucher RADIUS' . ($uprof !== '' ? ' (Profile: ' . htmlspecialchars($uprof) . ')' : '') . '.';
+      if ($created > 0) {
+        $lastBatchComment = $batchComment;
+      }
+      $msg = 'Berhasil generate <b>' . $created . '</b> voucher RADIUS' . ($uprof !== '' ? ' (Profile: ' . htmlspecialchars($uprof) . ')' : '') . ' &middot; Batch: <code>' . htmlspecialchars($batchComment) . '</code>.';
       $msgType = 'success';
     } catch (Exception $e) {
       if ($pdo->inTransaction()) $pdo->rollBack();
@@ -110,6 +124,7 @@ if ($conn['ok']) {
       $pdo->prepare('DELETE FROM radcheck WHERE username = ?')->execute(array($delU));
       $pdo->prepare('DELETE FROM radreply WHERE username = ?')->execute(array($delU));
       $pdo->prepare('DELETE FROM radusergroup WHERE username = ?')->execute(array($delU));
+      $pdo->prepare('DELETE FROM mikhmon_rad_vouchers WHERE username = ?')->execute(array($delU));
       $pdo->commit();
       echo "<script>window.location='./?radius=users&session=" . $session . "'</script>";
       exit;
@@ -120,32 +135,75 @@ if ($conn['ok']) {
     }
   }
 
-  $profiles = $pdo->query('SELECT groupname FROM mikhmon_profiles ORDER BY groupname ASC')->fetchAll();
-  $filterProf = isset($_GET['profile']) ? trim($_GET['profile']) : '';
-
-  if ($filterProf !== '') {
-    $st = $pdo->prepare("
-      SELECT rc.id, rc.username, rc.value AS password, rug.groupname
-      FROM radcheck rc
-      LEFT JOIN radusergroup rug ON rug.username = rc.username
-      WHERE rc.attribute = 'Cleartext-Password' AND rug.groupname = ?
-      ORDER BY rc.id DESC LIMIT 500
-    ");
-    $st->execute(array($filterProf));
-    $users = $st->fetchAll();
-  } else {
-    $users = $pdo->query("
-      SELECT rc.id, rc.username, rc.value AS password, rug.groupname
-      FROM radcheck rc
-      LEFT JOIN radusergroup rug ON rug.username = rc.username
-      WHERE rc.attribute = 'Cleartext-Password'
-      ORDER BY rc.id DESC LIMIT 500
-    ")->fetchAll();
+  // Delete batch users by comment
+  if (isset($_GET['del_comment']) && trim($_GET['del_comment']) !== '') {
+    $delC = trim($_GET['del_comment']);
+    try {
+      $pdo->beginTransaction();
+      $stList = $pdo->prepare('SELECT username FROM mikhmon_rad_vouchers WHERE comment = ?');
+      $stList->execute(array($delC));
+      $uList = $stList->fetchAll();
+      $delRC = $pdo->prepare('DELETE FROM radcheck WHERE username = ?');
+      $delRR = $pdo->prepare('DELETE FROM radreply WHERE username = ?');
+      $delRG = $pdo->prepare('DELETE FROM radusergroup WHERE username = ?');
+      foreach ($uList as $rowU) {
+        $delRC->execute(array($rowU['username']));
+        $delRR->execute(array($rowU['username']));
+        $delRG->execute(array($rowU['username']));
+      }
+      $pdo->prepare('DELETE FROM mikhmon_rad_vouchers WHERE comment = ?')->execute(array($delC));
+      $pdo->commit();
+      echo "<script>window.location='./?radius=users&session=" . $session . "'</script>";
+      exit;
+    } catch (Exception $e) {
+      if ($pdo->inTransaction()) $pdo->rollBack();
+      $msg = 'Gagal menghapus batch comment: ' . htmlspecialchars($e->getMessage());
+      $msgType = 'error';
+    }
   }
+
+  $profiles = $pdo->query('SELECT groupname FROM mikhmon_profiles ORDER BY groupname ASC')->fetchAll();
+  $commentBatches = $pdo->query("
+    SELECT mv.comment, COALESCE(MAX(rug.groupname), '') AS groupname, COUNT(*) AS qty
+    FROM mikhmon_rad_vouchers mv
+    INNER JOIN radcheck rc ON rc.username = mv.username AND rc.attribute = 'Cleartext-Password'
+    LEFT JOIN radusergroup rug ON rug.username = mv.username
+    WHERE mv.comment <> ''
+    GROUP BY mv.comment
+    ORDER BY MAX(mv.id) DESC
+    LIMIT 100
+  ")->fetchAll();
+
+  $filterProf = isset($_GET['profile']) ? trim($_GET['profile']) : '';
+  $filterComm = isset($_GET['comment']) ? trim($_GET['comment']) : '';
+
+  $sqlUsers = "
+    SELECT rc.id, rc.username, rc.value AS password, rug.groupname,
+           COALESCE(mv.comment, '') AS comment, COALESCE(mv.mode, '') AS mode
+    FROM radcheck rc
+    LEFT JOIN radusergroup rug ON rug.username = rc.username
+    LEFT JOIN mikhmon_rad_vouchers mv ON mv.username = rc.username
+    WHERE rc.attribute = 'Cleartext-Password'
+  ";
+  $params = array();
+  if ($filterComm !== '') {
+    $sqlUsers .= " AND mv.comment = ?";
+    $params[] = $filterComm;
+  }
+  if ($filterProf !== '') {
+    $sqlUsers .= " AND rug.groupname = ?";
+    $params[] = $filterProf;
+  }
+  $sqlUsers .= " ORDER BY rc.id DESC LIMIT 500";
+  $st = $pdo->prepare($sqlUsers);
+  $st->execute($params);
+  $users = $st->fetchAll();
 } else {
   $profiles = array();
+  $commentBatches = array();
   $users = array();
   $filterProf = '';
+  $filterComm = '';
 }
 ?>
 
@@ -163,8 +221,21 @@ if ($conn['ok']) {
     </div>
   <?php } else { ?>
     <?php if ($msg !== '') { ?>
-      <div class="px-4 py-3 rounded-xl text-xs font-medium border <?= $msgType === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'; ?>">
-        <?= $msg; ?>
+      <div class="px-4 py-3 rounded-xl text-xs font-medium border flex flex-wrap items-center justify-between gap-2 <?= $msgType === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'; ?>">
+        <div><?= $msg; ?></div>
+        <?php if ($lastBatchComment !== '') { ?>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <a target="_blank" href="./radius/print.php?comment=<?= urlencode($lastBatchComment); ?>&qr=no&session=<?= $session; ?>" class="btn bg-primary"><i class="fa fa-print"></i> Print</a>
+            <a target="_blank" href="./radius/print.php?comment=<?= urlencode($lastBatchComment); ?>&qr=yes&session=<?= $session; ?>" class="btn bg-info"><i class="fa fa-qrcode"></i> QR</a>
+            <a target="_blank" href="./radius/print.php?comment=<?= urlencode($lastBatchComment); ?>&small=yes&session=<?= $session; ?>" class="btn bg-secondary"><i class="fa fa-print"></i> Small</a>
+            <a target="_blank" href="./radius/print.php?comment=<?= urlencode($lastBatchComment); ?>&thermal=yes&qr=yes&session=<?= $session; ?>" class="btn bg-warning"><i class="fa fa-ticket"></i> Thermal</a>
+          </div>
+        <?php } elseif ($lastSingleUser !== '') { ?>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="window.open('./radius/print.php?user=<?= urlencode($lastSingleUser); ?>&qr=no&session=<?= $session; ?>','_blank','width=320,height=550')" class="btn bg-primary"><i class="fa fa-print"></i> Print</button>
+            <button type="button" onclick="window.open('./radius/print.php?user=<?= urlencode($lastSingleUser); ?>&qr=yes&session=<?= $session; ?>','_blank','width=320,height=550')" class="btn bg-info"><i class="fa fa-qrcode"></i> Print QR</button>
+          </div>
+        <?php } ?>
       </div>
     <?php } ?>
 
@@ -249,6 +320,10 @@ if ($conn['ok']) {
                   } ?>
                 </select>
               </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Comment / Nama Batch <span class="font-normal text-slate-400">(opsional)</span></label>
+                <input type="text" name="comment" class="form-control" placeholder="Otomatis: vc-xxx-mm.dd.yy">
+              </div>
               <button type="submit" name="gen_users" class="btn bg-success w-full py-2"><i class="fa fa-magic"></i> Generate Voucher</button>
             </form>
           </div>
@@ -263,15 +338,35 @@ if ($conn['ok']) {
           </div>
           <div class="card-body space-y-3">
             <div class="flex flex-wrap items-center gap-2">
-              <input id="filterTable" type="text" class="form-control max-w-[200px]" placeholder="Search user...">
-              <select class="form-control max-w-[180px]" onchange="window.location='./?radius=users'+(this.value ? '&profile='+encodeURIComponent(this.value) : '')+'&session=<?= $session; ?>'">
+              <input id="filterTable" type="text" class="form-control max-w-[160px]" placeholder="Search user...">
+              <select id="filterProfile" class="form-control max-w-[150px]" onchange="applyRadiusFilter()">
                 <option value="">Semua Profile</option>
                 <?php foreach ($profiles as $p) {
                   $sel = ($filterProf === $p['groupname']) ? 'selected' : '';
                   echo '<option value="' . htmlspecialchars($p['groupname']) . '" ' . $sel . '>' . htmlspecialchars($p['groupname']) . '</option>';
                 } ?>
               </select>
-              <button type="button" class="btn bg-primary" onclick="exportRadiusCSV()"><i class="fa fa-download"></i> CSV</button>
+              <select id="filterComment" class="form-control max-w-[210px]" onchange="applyRadiusFilter()">
+                <option value="">Semua Comment / Batch</option>
+                <?php foreach ($commentBatches as $cb) {
+                  $sel = ($filterComm === $cb['comment']) ? 'selected' : '';
+                  $lbl = $cb['comment'] . ($cb['groupname'] !== '' ? ' (' . $cb['groupname'] . ')' : '') . ' [' . (int)$cb['qty'] . ']';
+                  echo '<option value="' . htmlspecialchars($cb['comment']) . '" ' . $sel . '>' . htmlspecialchars($lbl) . '</option>';
+                } ?>
+              </select>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" class="btn bg-primary" title="Print Template Default" onclick="printRadiusV('qr','no')"><i class="fa fa-print"></i> Print</button>
+              <button type="button" class="btn bg-primary" title="Print dengan QR Code" onclick="printRadiusV('qr','yes')"><i class="fa fa-qrcode"></i> QR</button>
+              <button type="button" class="btn bg-primary" title="Print Template Small" onclick="printRadiusV('small','yes')"><i class="fa fa-print"></i> Small</button>
+              <button type="button" class="btn bg-secondary" title="Print Template Thermal 58mm" onclick="printRadiusV('thermal','yes')"><i class="fa fa-ticket"></i> Thermal</button>
+              <button type="button" class="btn bg-secondary" onclick="exportRadiusCSV()"><i class="fa fa-download"></i> CSV</button>
+              <?php if ($filterComm !== '') { ?>
+                <button type="button" class="btn bg-danger" onclick="mikhmonConfirmDelete('Yakin ingin menghapus semua user RADIUS pada batch <b><?= htmlspecialchars($filterComm); ?></b>?', function(){ window.location='./?radius=users&del_comment=<?= urlencode($filterComm); ?>&session=<?= $session; ?>'; })">
+                  <i class="fa fa-trash"></i> Hapus Batch
+                </button>
+              <?php } ?>
             </div>
 
             <div class="overflow box-bordered" style="max-height: 70vh;">
@@ -281,13 +376,15 @@ if ($conn['ok']) {
                     <th class="w-12 text-center">Aksi</th>
                     <th>No</th>
                     <th>Username</th>
+                    <th class="text-center">Print</th>
                     <th>Password</th>
                     <th>Profile</th>
+                    <th>Comment</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php if (count($users) === 0) { ?>
-                    <tr><td colspan="5" class="text-center py-6 text-slate-400">Belum ada user RADIUS.</td></tr>
+                    <tr><td colspan="7" class="text-center py-6 text-slate-400">Belum ada user RADIUS.</td></tr>
                   <?php } else {
                     $no = 1;
                     foreach ($users as $u) { ?>
@@ -298,10 +395,29 @@ if ($conn['ok']) {
                         </td>
                         <td><?= $no++; ?></td>
                         <td class="font-mono font-semibold"><?= htmlspecialchars($u['username']); ?></td>
+                        <td class="text-center space-x-2">
+                          <a href="javascript:void(0)" title="Print <?= htmlspecialchars($u['username']); ?>"
+                             onclick="window.open('./radius/print.php?user=<?= urlencode($u['username']); ?>&qr=no&session=<?= $session; ?>','_blank','width=320,height=550')">
+                            <i class="fa fa-print"></i>
+                          </a>
+                          <a href="javascript:void(0)" title="Print QR <?= htmlspecialchars($u['username']); ?>"
+                             onclick="window.open('./radius/print.php?user=<?= urlencode($u['username']); ?>&qr=yes&session=<?= $session; ?>','_blank','width=320,height=550')">
+                            <i class="fa fa-qrcode"></i>
+                          </a>
+                        </td>
                         <td class="font-mono"><?= htmlspecialchars($u['password']); ?></td>
                         <td>
                           <?php if (!empty($u['groupname'])) { ?>
                             <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"><?= htmlspecialchars($u['groupname']); ?></span>
+                          <?php } else { ?>
+                            <span class="text-slate-400">-</span>
+                          <?php } ?>
+                        </td>
+                        <td>
+                          <?php if (!empty($u['comment'])) { ?>
+                            <a href="./?radius=users&comment=<?= urlencode($u['comment']); ?>&session=<?= $session; ?>" title="Filter batch <?= htmlspecialchars($u['comment']); ?>" class="text-xs font-mono">
+                              <i class="fa fa-search"></i> <?= htmlspecialchars($u['comment']); ?>
+                            </a>
                           <?php } else { ?>
                             <span class="text-slate-400">-</span>
                           <?php } ?>
@@ -329,15 +445,44 @@ if ($conn['ok']) {
     });
   });
 
+  function applyRadiusFilter() {
+    var prof = document.getElementById('filterProfile').value;
+    var comm = document.getElementById('filterComment').value;
+    var url = './?radius=users';
+    if (prof !== '') url += '&profile=' + encodeURIComponent(prof);
+    if (comm !== '') url += '&comment=' + encodeURIComponent(comm);
+    url += '&session=<?= $session; ?>';
+    window.location = url;
+  }
+
+  function printRadiusV(param, val) {
+    var comm = document.getElementById('filterComment').value;
+    var prof = document.getElementById('filterProfile').value;
+    var url = './radius/print.php?session=<?= $session; ?>&' + param + '=' + val;
+    if (param === 'thermal') {
+      url += '&qr=yes';
+    }
+    if (comm !== '') {
+      url += '&comment=' + encodeURIComponent(comm);
+    } else if (prof !== '') {
+      url += '&profile=' + encodeURIComponent(prof);
+    } else {
+      url += '&all=1';
+    }
+    var win = window.open(url, '_blank');
+    if (win) win.focus();
+  }
+
   function exportRadiusCSV() {
-    var csv = ['Username,Password,Profile'];
+    var csv = ['Username,Password,Profile,Comment'];
     $('#dataTable tbody tr:visible').each(function() {
       var cols = $(this).find('td');
-      if (cols.length >= 5) {
+      if (cols.length >= 7) {
         csv.push([
           '"' + $(cols[2]).text().trim().replace(/"/g, '""') + '"',
-          '"' + $(cols[3]).text().trim().replace(/"/g, '""') + '"',
-          '"' + $(cols[4]).text().trim().replace(/"/g, '""') + '"'
+          '"' + $(cols[4]).text().trim().replace(/"/g, '""') + '"',
+          '"' + $(cols[5]).text().trim().replace(/"/g, '""') + '"',
+          '"' + $(cols[6]).text().trim().replace(/"/g, '""') + '"'
         ].join(','));
       }
     });

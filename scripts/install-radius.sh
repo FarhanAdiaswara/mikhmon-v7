@@ -105,6 +105,15 @@ CREATE TABLE IF NOT EXISTS mikhmon_profiles (
   description VARCHAR(255) DEFAULT '',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS mikhmon_rad_vouchers (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(64) NOT NULL UNIQUE,
+  comment VARCHAR(128) DEFAULT '',
+  mode VARCHAR(8) DEFAULT 'vc',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_comment (comment)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 SQL
 
 echo "[6/7] Mengkonfigurasi modul SQL FreeRADIUS..."

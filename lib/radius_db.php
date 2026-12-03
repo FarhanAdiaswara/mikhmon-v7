@@ -117,6 +117,18 @@ if (!function_exists('radius_config_path')) {
     if (count($col) === 0) {
       $pdo->exec("ALTER TABLE mikhmon_profiles ADD COLUMN mikrotik_group VARCHAR(64) DEFAULT '' AFTER groupname");
     }
+
+    // Companion table for RADIUS voucher batch comments & print mode
+    $pdo->exec("
+      CREATE TABLE IF NOT EXISTS mikhmon_rad_vouchers (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        username VARCHAR(64) NOT NULL UNIQUE,
+        comment VARCHAR(128) DEFAULT '',
+        mode VARCHAR(8) DEFAULT 'vc',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_comment (comment)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
   }
 
   /**
