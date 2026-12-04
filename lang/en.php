@@ -165,11 +165,10 @@ $_details_add_user = '
 
 $_details_user_profile = '
 '.$_expired_mode.' is the control for the hotspot user.<br>
-Options : Remove, Notice, Remove & Record, Notice & Record.
+Options : Remove, Notice.
 <ul>
 <li>Remove: User will be deleted when expires.</li>
 <li>Notice: User will not deleted and get notification after user expiration.</li>
-<li>Record: Save the price of each user login. To calculate total sales of hotspot users.</li>
 </ul>
 </p>
         

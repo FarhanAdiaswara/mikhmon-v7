@@ -117,9 +117,6 @@ if (!isset($_SESSION["mikhmon"])) {
     $ssch = "active";
     $mpage = $_system_scheduler;
     $schmenu = "menu-open";
-  } elseif ($report == "selling" || $report == "resume-report") {
-    $sselling = "active";
-    $mpage = $_report;
   } elseif ($radius == "setup") {
     $sradius = "active";
     $sradsetup = "active";
@@ -387,7 +384,6 @@ $themeToggleUrl = $cleanUrl . (strpos($cleanUrl, '?') !== false ? '&' : '?') . '
 
     <a href="./?hotspot=dhcp-leases&session=<?= $session; ?>" class="menu <?= $slease; ?>"><i class="fa fa-sitemap"></i><span><?= $_dhcp_leases ?></span></a>
     <a href="./?interface=traffic-monitor&session=<?= $session; ?>" class="menu <?= $strafficmonitor; ?>"><i class="fa fa-area-chart"></i><span><?= $_traffic_monitor ?></span></a>
-    <a href="./?report=selling&idbl=<?= date("m") . date("Y"); ?>&session=<?= $session; ?>" class="menu <?= $sselling; ?>"><i class="fa fa-money"></i><span><?= $_report ?></span></a>
 
     <div class="spa"></div>
 

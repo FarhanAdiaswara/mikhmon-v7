@@ -67,13 +67,7 @@ if (!isset($_SESSION["mikhmon"])) {
     $hunit = "items";
   }
 
-  if ($livereport == "disable") {
-    $logh = "457px";
-    $lreport = "style='display:none;'";
-  } else {
-    $logh = "350px";
-    $lreport = "style='display:block;'";
-  }
+  $logh = "457px";
 /*
 // get selling report
     $thisD = date("d");
@@ -339,37 +333,6 @@ if (!isset($_SESSION["mikhmon"])) {
       </div>
 
       <div class="col-span-12 lg:col-span-4 space-y-4">
-        <div id="r_4">
-          <div <?= $lreport; ?> class="box box-bordered">
-            <div class="box-group">
-              <div class="box-group-icon bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                <i class="fa fa-money"></i>
-              </div>
-              <div class="box-group-area">
-                <div id="reloadLreport">
-                  <?php
-                  if ($_SESSION[$session.'sdate'] == $_SESSION[$session.'idhr']){
-                  ?>
-                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1"><?= $_income ?></div>
-                    <div class="flex items-center justify-between text-xs py-0.5">
-                      <span class="text-slate-500 dark:text-slate-400"><?= $_today ?> <span class="font-semibold text-slate-700 dark:text-slate-200">(<?= $_SESSION[$session.'totalHr'] ?> vcr)</span></span>
-                      <span class="font-bold text-emerald-600 dark:text-emerald-400"><?= $currency . " " . $_SESSION[$session.'dincome'] ?></span>
-                    </div>
-                    <div class="flex items-center justify-between text-xs py-0.5">
-                      <span class="text-slate-500 dark:text-slate-400"><?= $_this_month ?> <span class="font-semibold text-slate-700 dark:text-slate-200">(<?= $_SESSION[$session.'totalBl'] ?> vcr)</span></span>
-                      <span class="font-bold text-indigo-600 dark:text-indigo-400"><?= $currency . " " . $_SESSION[$session.'mincome'] ?></span>
-                    </div>
-                  <?php
-                  } else {
-                    echo "<div id='loader' class='text-xs text-slate-400'><i class='fa fa-circle-o-notch fa-spin mr-1 text-indigo-500'></i> " . $_processing . "</div>";
-                  }
-                  ?>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
         <div id="r_3">
           <div class="card mb-0">
             <div class="card-header">

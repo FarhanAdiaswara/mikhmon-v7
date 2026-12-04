@@ -197,13 +197,7 @@ include('../lang/'.$langid.'.php');
   $log = array_reverse($getlog);
   //$THotspotLog = count($getlog);
 
-  if ($livereport == "disable") {
-    $logh = "457px";
-    $lreport = "style='display:none;'";
-  } else {
-    $logh = "350px";
-    $lreport = "style='display:block;'";
-  }
+  $logh = "457px";
 
 
 

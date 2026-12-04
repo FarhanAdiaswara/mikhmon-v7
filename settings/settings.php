@@ -58,7 +58,7 @@ if (!isset($_SESSION["mikhmon"])) {
     $sidleto = ($_POST['idleto']);
 
     $sesname = (preg_replace('/\s+/', '-', $_POST['sessname']));
-    $slivereport = ($_POST['livereport']);
+    $slivereport = 'disable';
 
     $search = array('1' => "$session!$iphost", "$session@|@$userhost", "$session#|#$passwdhost", "$session%$hotspotname", "$session^$dnsname", "$session&$currency", "$session*$areload", "$session($iface", "$session)$infolp", "$session=$idleto", "'$session'", "$session@!@$livereport");
 
@@ -221,20 +221,6 @@ if (!isset($_SESSION["mikhmon"])) {
 	<tr>
 	<td class="align-middle"><?= $_traffic_interface ?></td><td><input class="form-control" type="number" min="1" max="99" name="iface" title="Traffic Interface" value="<?= $iface; ?>" required="1"/></td>
 	</tr>
-  <?php if (empty($livereport)) {
-  } else { ?>
-  <tr>
-    <td><?= $_live_report ?></td>
-    <td>
-      <select class="form-control" name="livereport" >
-          <option value="<?= $livereport; ?>"><?= ucfirst($livereport); ?></option>
-				  <option value="enable">Enable</option>
-				  <option value="disable">Disable</option>
-		  </select>
-    </td>
-  </tr>
-  <?php 
-} ?>
 </table>
 </div>
 </div>

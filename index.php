@@ -125,7 +125,7 @@ if (!isset($_SESSION["mikhmon"])) {
 
   $pagehotspot = array('users', 'hosts', 'ipbinding', 'cookies', 'log', 'dhcp-leases');
   $pageppp = array('secrets', 'profiles', 'active',);
-  $pagereport = array('userlog', 'selling');
+  $pagereport = array('userlog');
 
   include_once('./include/headhtml.php');
 
@@ -413,26 +413,9 @@ if (!isset($_SESSION["mikhmon"])) {
     include_once('./process/makebinding.php');
   }
 
-  // selling
-  elseif ($report == "selling") {
-    include_once('./report/selling.php');
-  }
-
-  // selling
-  elseif ($report == "resume-report") {
-    include_once('./report/resumereport.php');
-  }
-
-  // selling
-  elseif ($report == "export") {
-    include_once('./report/export.php');
-  }
-
-  // selling
-  elseif ($removereport != "") {
-    echo "<b class='cl-w'><i class='fa fa-circle-o-notch fa-spin' style='font-size:24px'></i> Processing...</b>";
-
-    include_once('./process/removereport.php');
+  // report routes disabled -> redirect to dashboard
+  elseif ($report == "selling" || $report == "resume-report" || $report == "export" || $removereport != "") {
+    echo "<script>window.location='./?session=" . $session . "'</script>";
   }
 
   // ppp secret
@@ -539,30 +522,10 @@ if (!isset($_SESSION["mikhmon"])) {
   }, interval1);
 
 ';
-    if ($livereport == "enable" || $livereport == "") {
-      if ($_SESSION[$session . 'sdate'] != $_SESSION[$session . 'idhr']) {
-        $_SESSION[$session . 'totalHr'] = "0";
-        echo '$("#r_4").load("./report/livereport.php?session=' . $session . ' #r_4");';
-      } else if ($_SESSION[$session . 'sdate'] == $_SESSION[$session . 'idhr']) {
-      } else {
-        echo '$("#r_4").load("./report/livereport.php?session=' . $session . ' #r_4");';
-      }
-      echo  '
-    var interval2 = "65432";
-    var livereport = setInterval(function() {
-    $("#r_4").load("./report/livereport.php?session=' . $session . ' #r_4"); 
-  }, interval2);
- ';
-    }
-    echo ' 
+    echo '
   function cancelPage(){
     window.stop();
-    clearInterval(dashboard);';
-    if ($livereport == "enable" || $livereport == "") {
-      echo '
-    clearInterval(livereport);';
-    }
-    echo '
+    clearInterval(dashboard);
     }
 </script>';
   } elseif ($hotspot == "active" && $serveractive != "") {
