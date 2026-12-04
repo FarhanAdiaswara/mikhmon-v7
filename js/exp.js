@@ -24,7 +24,13 @@ document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') mikhmonModalClose();
 });
 
+var _mikhmonModalTimer = null;
+
 function mikhmonAlert(type, title, msg, callback, confirmLabel) {
+    if (_mikhmonModalTimer) {
+        clearTimeout(_mikhmonModalTimer);
+        _mikhmonModalTimer = null;
+    }
     var modal = ensureMikhmonModal();
     var config = {
         success: {
@@ -89,22 +95,98 @@ function mikhmonAlert(type, title, msg, callback, confirmLabel) {
         btns.appendChild(btnNo);
         btns.appendChild(btnYes);
     } else {
+        var closed = false;
+        var finishOk = function() {
+            if (closed) return;
+            closed = true;
+            if (_mikhmonModalTimer) {
+                clearTimeout(_mikhmonModalTimer);
+                _mikhmonModalTimer = null;
+            }
+            mikhmonModalClose();
+            if (callback) callback();
+        };
+
         var btnOk = document.createElement('button');
         btnOk.type = 'button';
         btnOk.innerText = 'OK';
         btnOk.className = style.btnClass;
-        btnOk.onclick = function() { mikhmonModalClose(); if (callback) callback(); };
+        btnOk.onclick = finishOk;
         btns.appendChild(btnOk);
+
+        // Auto-dismiss success & short info alerts after 2.2s (pause while hovering)
+        var hasCodeBlock = (typeof msg === 'string') && (msg.indexOf('setup-sudoers') !== -1 || msg.indexOf('git pull') !== -1);
+        if ((type === 'success' || (type === 'info' && !hasCodeBlock))) {
+            var card = modal.querySelector('.mkh-modal-card');
+            var startTimer = function(ms) {
+                if (_mikhmonModalTimer) clearTimeout(_mikhmonModalTimer);
+                _mikhmonModalTimer = setTimeout(finishOk, ms);
+            };
+            startTimer(2200);
+            if (card) {
+                card.onmouseenter = function() {
+                    if (_mikhmonModalTimer) {
+                        clearTimeout(_mikhmonModalTimer);
+                        _mikhmonModalTimer = null;
+                    }
+                };
+                card.onmouseleave = function() {
+                    if (!closed) startTimer(1200);
+                };
+            }
+        }
     }
 }
 
 function mikhmonModalClose() {
+    if (_mikhmonModalTimer) {
+        clearTimeout(_mikhmonModalTimer);
+        _mikhmonModalTimer = null;
+    }
     var modal = document.querySelector('.mkh-modal-overlay');
     if (modal) {
         modal.classList.add('hidden');
         modal.classList.remove('flex');
     }
 }
+
+// Auto-dismiss inline flash alert banners smoothly
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.mkh-auto-alert').forEach(function(el) {
+        var ms = parseInt(el.getAttribute('data-dismiss'), 10) || 3000;
+        var timer = null;
+        var dismissed = false;
+        var dismissNow = function() {
+            if (dismissed) return;
+            dismissed = true;
+            el.style.transition = 'opacity 0.35s ease, max-height 0.35s ease, margin 0.35s ease, padding 0.35s ease';
+            el.style.overflow = 'hidden';
+            el.style.maxHeight = el.offsetHeight + 'px';
+            requestAnimationFrame(function() {
+                el.style.opacity = '0';
+                el.style.maxHeight = '0px';
+                el.style.marginTop = '0px';
+                el.style.marginBottom = '0px';
+                el.style.paddingTop = '0px';
+                el.style.paddingBottom = '0px';
+                el.style.borderWidth = '0px';
+            });
+            setTimeout(function() {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 380);
+        };
+        timer = setTimeout(dismissNow, ms);
+        el.addEventListener('mouseenter', function() {
+            if (timer) {
+                clearTimeout(timer);
+                timer = null;
+            }
+        });
+        el.addEventListener('mouseleave', function() {
+            if (!dismissed) timer = setTimeout(dismissNow, 1500);
+        });
+    });
+});
 
 function mikhmonConfirmDelete(msg, onConfirm) {
     var isId = (window.MIKHMON_LANG === 'id');

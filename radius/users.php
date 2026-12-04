@@ -312,7 +312,7 @@ if ($conn['ok']) {
     </div>
   <?php } else { ?>
     <?php if ($msg !== '') { ?>
-      <div class="px-4 py-3 rounded-xl text-xs font-medium border flex flex-wrap items-center justify-between gap-2 <?= $msgType === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'; ?>">
+      <div class="mkh-auto-alert px-4 py-3 rounded-xl text-xs font-medium border flex flex-wrap items-center justify-between gap-2 <?= $msgType === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'; ?>" data-dismiss="<?= ($lastBatchComment !== '' || $lastSingleUser !== '') ? '4500' : '3000'; ?>">
         <div><?= $msg; ?></div>
         <?php if ($lastBatchComment !== '') { ?>
           <div class="flex flex-wrap items-center gap-1.5">
