@@ -78,7 +78,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 
 	echo "<tr>";
 	?>
-  	<td style='text-align:center;'><i class='fa fa-minus-square text-danger pointer' onclick="mikhmonConfirmDelete('Yakin ingin menghapus IP Binding <b><?= $maca; ?></b>?', function(){ loadpage('./?remove-ip-binding=<?= $id . '&mac=' . $maca . '&addr=' . $addr; ?>&session=<?= $session; ?>'); })" title='Remove <?= $maca; ?>'></i>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp
+  	<td style='text-align:center;'><i class='fa fa-minus-square text-danger pointer' onclick="mikhmonConfirmDelete('<?= ($langid == 'id') ? 'Yakin ingin menghapus IP Binding' : 'Are you sure you want to delete IP Binding'; ?> <b><?= $maca; ?></b>?', function(){ loadpage('./?remove-ip-binding=<?= $id . '&mac=' . $maca . '&addr=' . $addr; ?>&session=<?= $session; ?>'); })" title='Remove <?= $maca; ?>'></i>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp
   	<?php
 
 		if ($bdisabled == "true") {

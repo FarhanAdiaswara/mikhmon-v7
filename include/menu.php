@@ -124,27 +124,27 @@ if (!isset($_SESSION["mikhmon"])) {
     $sradius = "active";
     $sradsetup = "active";
     $radmenu = "menu-open";
-    $mpage = "RADIUS Setup";
+    $mpage = ($langid == 'id') ? "Pengaturan RADIUS" : "RADIUS Setup";
   } elseif ($radius == "nas") {
     $sradius = "active";
     $sradnas = "active";
     $radmenu = "menu-open";
-    $mpage = "RADIUS NAS";
+    $mpage = ($langid == 'id') ? "Klien NAS RADIUS" : "RADIUS NAS";
   } elseif ($radius == "profiles") {
     $sradius = "active";
     $sradprof = "active";
     $radmenu = "menu-open";
-    $mpage = "RADIUS Profiles";
+    $mpage = ($langid == 'id') ? "Profil RADIUS" : "RADIUS Profiles";
   } elseif ($radius == "users") {
     $sradius = "active";
     $sradusers = "active";
     $radmenu = "menu-open";
-    $mpage = "RADIUS Users";
+    $mpage = ($langid == 'id') ? "Pengguna RADIUS" : "RADIUS Users";
   } elseif ($radius == "accounting") {
     $sradius = "active";
     $sradacct = "active";
     $radmenu = "menu-open";
-    $mpage = "RADIUS Accounting";
+    $mpage = ($langid == 'id') ? "Aktif & Accounting RADIUS" : "RADIUS Accounting";
   } elseif ($userprofile == "add") {
     $suserprof = "active";
     $sadduserprof = "active";
@@ -356,11 +356,11 @@ $themeToggleUrl = $cleanUrl . (strpos($cleanUrl, '?') !== false ? '&' : '?') . '
       <i class="fa fa-shield"></i><span>RADIUS</span><i class="fa fa-caret-down"></i>
     </div>
     <div class="dropdown-container <?= $radmenu; ?>">
-      <a href="./?radius=setup&session=<?= $session; ?>" class="<?= $sradsetup; ?>"><i class="fa fa-download"></i><span>Setup &amp; Installer</span></a>
-      <a href="./?radius=nas&session=<?= $session; ?>" class="<?= $sradnas; ?>"><i class="fa fa-server"></i><span>NAS Clients</span></a>
-      <a href="./?radius=profiles&session=<?= $session; ?>" class="<?= $sradprof; ?>"><i class="fa fa-pie-chart"></i><span>Profiles</span></a>
-      <a href="./?radius=users&session=<?= $session; ?>" class="<?= $sradusers; ?>"><i class="fa fa-users"></i><span>Users &amp; Generate</span></a>
-      <a href="./?radius=accounting&session=<?= $session; ?>" class="<?= $sradacct; ?>"><i class="fa fa-list-alt"></i><span>Active &amp; Accounting</span></a>
+      <a href="./?radius=setup&session=<?= $session; ?>" class="<?= $sradsetup; ?>"><i class="fa fa-download"></i><span><?= ($langid == 'id') ? 'Pengaturan &amp; Installer' : 'Setup &amp; Installer'; ?></span></a>
+      <a href="./?radius=nas&session=<?= $session; ?>" class="<?= $sradnas; ?>"><i class="fa fa-server"></i><span><?= ($langid == 'id') ? 'Klien NAS' : 'NAS Clients'; ?></span></a>
+      <a href="./?radius=profiles&session=<?= $session; ?>" class="<?= $sradprof; ?>"><i class="fa fa-pie-chart"></i><span><?= ($langid == 'id') ? 'Profil' : 'Profiles'; ?></span></a>
+      <a href="./?radius=users&session=<?= $session; ?>" class="<?= $sradusers; ?>"><i class="fa fa-users"></i><span><?= ($langid == 'id') ? 'Pengguna &amp; Generate' : 'Users &amp; Generate'; ?></span></a>
+      <a href="./?radius=accounting&session=<?= $session; ?>" class="<?= $sradacct; ?>"><i class="fa fa-list-alt"></i><span><?= ($langid == 'id') ? 'Aktif &amp; Accounting' : 'Active &amp; Accounting'; ?></span></a>
     </div>
 
     <a href="./?hotspot=quick-print&session=<?= $session; ?>" class="menu <?= $squick; ?>"><i class="fa fa-print"></i><span><?= $_quick_print ?></span></a>

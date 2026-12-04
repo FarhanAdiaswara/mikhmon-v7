@@ -139,7 +139,7 @@ if (!isset($_SESSION["mikhmon"])) {
               
               <tr>
                 <td><a href="javascript:window.open('./img/<?= $file; ?>','_blank','width=300,height=300')"><img height="30px" src="./img/<?= $file; ?>" title="Open <?= $file; ?>"></a><br><span><?= $file; ?></span></td>
-                <td><a class="btn bg-danger" href="javascript:void(0)" onclick="mikhmonConfirmDelete('Yakin ingin menghapus logo <b><?= $file; ?></b>?', function(){ window.location='./admin.php?id=remove-logo&logo=<?= $file; ?>&session=<?= $session ?>'; })"><i class="fa fa-trash"></i> <?= $_delete ?></a>
+                <td><a class="btn bg-danger" href="javascript:void(0)" onclick="mikhmonConfirmDelete('<?= ($langid == 'id') ? 'Yakin ingin menghapus logo' : 'Are you sure you want to delete logo'; ?> <b><?= $file; ?></b>?', function(){ window.location='./admin.php?id=remove-logo&logo=<?= $file; ?>&session=<?= $session ?>'; })"><i class="fa fa-trash"></i> <?= $_delete ?></a>
                 </td>
               </tr>
               

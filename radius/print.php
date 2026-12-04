@@ -86,7 +86,7 @@ if ($conn['ok']) {
         $radRows = $st->fetchAll();
       }
     } else {
-      $printErr = 'Silakan pilih salah satu Comment / Batch terlebih dahulu sebelum mencetak voucher.';
+      $printErr = rad_t('Silakan pilih salah satu Comment / Batch terlebih dahulu sebelum mencetak voucher.', 'Please select a Comment / Batch first before printing vouchers.');
     }
 
     foreach ($radRows as $rr) {
@@ -183,11 +183,11 @@ table.voucher {
 <body<?= $TotalReg > 0 ? ' onload="window.print()"' : ''; ?>>
 <?php if ($TotalReg === 0) { ?>
   <div style="padding:24px;font-family:sans-serif;text-align:center;">
-    <h3>Tidak ada voucher RADIUS yang ditemukan untuk dicetak.</h3>
+    <h3><?= rad_t('Tidak ada voucher RADIUS yang ditemukan untuk dicetak.', 'No RADIUS vouchers found to print.'); ?></h3>
     <?php if ($printErr !== '') { ?>
       <p style="color:#dc2626;font-size:13px;"><?= htmlspecialchars($printErr); ?></p>
     <?php } else { ?>
-      <p style="color:#666;font-size:13px;">Pastikan database RADIUS terhubung dan pilihan Comment / Profile / User memiliki voucher.</p>
+      <p style="color:#666;font-size:13px;"><?= rad_t('Pastikan database RADIUS terhubung dan pilihan Comment / User memiliki voucher.', 'Make sure the RADIUS database is connected and the selected Comment / User has vouchers.'); ?></p>
     <?php } ?>
   </div>
 <?php } else {

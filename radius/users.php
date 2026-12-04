@@ -60,11 +60,11 @@ if ($conn['ok']) {
             ->execute(array($uname, $ucomm, $umode));
         $pdo->commit();
         $lastSingleUser = $uname;
-        $msg = 'User RADIUS <b>' . htmlspecialchars($uname) . '</b> berhasil ditambahkan.';
+        $msg = rad_t('User RADIUS <b>' . htmlspecialchars($uname) . '</b> berhasil ditambahkan.', 'RADIUS user <b>' . htmlspecialchars($uname) . '</b> added successfully.');
         $msgType = 'success';
       } catch (Exception $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        $msg = 'Gagal menambah user: ' . htmlspecialchars($e->getMessage());
+        $msg = rad_t('Gagal menambah user: ', 'Failed to add user: ') . htmlspecialchars($e->getMessage());
         $msgType = 'error';
       }
     }
@@ -107,11 +107,14 @@ if ($conn['ok']) {
       if ($created > 0) {
         $lastBatchComment = $batchComment;
       }
-      $msg = 'Berhasil generate <b>' . $created . '</b> voucher RADIUS' . ($uprof !== '' ? ' (Profile: ' . htmlspecialchars($uprof) . ')' : '') . ' &middot; Batch: <code>' . htmlspecialchars($batchComment) . '</code>.';
+      $msg = rad_t(
+        'Berhasil generate <b>' . $created . '</b> voucher RADIUS' . ($uprof !== '' ? ' (Profil: ' . htmlspecialchars($uprof) . ')' : '') . ' &middot; Batch: <code>' . htmlspecialchars($batchComment) . '</code>.',
+        'Successfully generated <b>' . $created . '</b> RADIUS vouchers' . ($uprof !== '' ? ' (Profile: ' . htmlspecialchars($uprof) . ')' : '') . ' &middot; Batch: <code>' . htmlspecialchars($batchComment) . '</code>.'
+      );
       $msgType = 'success';
     } catch (Exception $e) {
       if ($pdo->inTransaction()) $pdo->rollBack();
-      $msg = 'Gagal generate voucher: ' . htmlspecialchars($e->getMessage());
+      $msg = rad_t('Gagal generate voucher: ', 'Failed to generate vouchers: ') . htmlspecialchars($e->getMessage());
       $msgType = 'error';
     }
   }
@@ -130,7 +133,7 @@ if ($conn['ok']) {
       exit;
     } catch (Exception $e) {
       if ($pdo->inTransaction()) $pdo->rollBack();
-      $msg = 'Gagal menghapus user: ' . htmlspecialchars($e->getMessage());
+      $msg = rad_t('Gagal menghapus user: ', 'Failed to delete user: ') . htmlspecialchars($e->getMessage());
       $msgType = 'error';
     }
   }
@@ -157,7 +160,7 @@ if ($conn['ok']) {
       exit;
     } catch (Exception $e) {
       if ($pdo->inTransaction()) $pdo->rollBack();
-      $msg = 'Gagal menghapus batch comment: ' . htmlspecialchars($e->getMessage());
+      $msg = rad_t('Gagal menghapus batch comment: ', 'Failed to delete comment batch: ') . htmlspecialchars($e->getMessage());
       $msgType = 'error';
     }
   }
@@ -166,9 +169,15 @@ if ($conn['ok']) {
   $expResult = radius_process_expired_users($pdo, true);
   if (isset($_GET['run_expire']) && $_GET['run_expire'] === '1' && $msg === '') {
     if ($expResult['removed'] > 0) {
-      $msg = 'Pembersihan selesai: <b>' . $expResult['removed'] . '</b> user expired otomatis dihapus.';
+      $msg = rad_t(
+        'Pembersihan selesai: <b>' . $expResult['removed'] . '</b> user expired otomatis dihapus.',
+        'Cleanup completed: <b>' . $expResult['removed'] . '</b> expired users removed.'
+      );
     } else {
-      $msg = 'Tidak ada user expired saat ini.' . ($expResult['marked'] > 0 ? ' (' . $expResult['marked'] . ' user aktif ditandai waktu expired-nya.)' : '');
+      $msg = rad_t(
+        'Tidak ada user expired saat ini.' . ($expResult['marked'] > 0 ? ' (' . $expResult['marked'] . ' user aktif ditandai waktu expired-nya.)' : ''),
+        'No expired users right now.' . ($expResult['marked'] > 0 ? ' (' . $expResult['marked'] . ' active users marked with expiration time.)' : '')
+      );
     }
     $msgType = 'success';
   }
@@ -276,7 +285,7 @@ if ($conn['ok']) {
       if (count($users) >= 500) break;
     }
   } catch (Exception $e) {
-    $msg = 'Gagal memuat data user RADIUS: ' . htmlspecialchars($e->getMessage());
+    $msg = rad_t('Gagal memuat data user RADIUS: ', 'Failed to load RADIUS users: ') . htmlspecialchars($e->getMessage());
     $msgType = 'error';
   }
 } else {
@@ -296,9 +305,9 @@ if ($conn['ok']) {
         <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-500 flex items-center justify-center text-2xl">
           <i class="fa fa-database"></i>
         </div>
-        <h3 class="text-base font-bold text-slate-800 dark:text-white">Database FreeRADIUS Belum Terhubung</h3>
+        <h3 class="text-base font-bold text-slate-800 dark:text-white"><?= rad_t('Database FreeRADIUS Belum Terhubung', 'FreeRADIUS Database Not Connected'); ?></h3>
         <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto"><?= htmlspecialchars($conn['error']); ?></p>
-        <a href="./?radius=setup&session=<?= $session; ?>" class="btn bg-primary px-4 py-2"><i class="fa fa-cog"></i> Buka RADIUS Setup</a>
+        <a href="./?radius=setup&session=<?= $session; ?>" class="btn bg-primary px-4 py-2"><i class="fa fa-cog"></i> <?= rad_t('Buka RADIUS Setup', 'Open RADIUS Setup'); ?></a>
       </div>
     </div>
   <?php } else { ?>
@@ -324,7 +333,11 @@ if ($conn['ok']) {
     <?php if (!empty($svcInfo['is_linux']) && empty($svcInfo['expire_cron'])) { ?>
       <div class="px-4 py-2.5 rounded-xl text-xs border bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <i class="fa fa-clock-o mr-1"></i> <b>Cron Auto-Remove (1 menit) belum aktif di Ubuntu.</b> Jalankan sekali di SSH agar user expired otomatis terhapus 24 jam meski web ditutup:
+          <i class="fa fa-clock-o mr-1"></i>
+          <?= rad_t(
+            '<b>Cron Auto-Remove (1 menit) belum aktif di Ubuntu.</b> Jalankan sekali di SSH agar user expired otomatis terhapus 24 jam meski web ditutup:',
+            '<b>1-minute Auto-Remove Cron is not active on Ubuntu yet.</b> Run once in SSH so expired users are removed 24/7 even when web is closed:'
+          ); ?>
           <code class="ml-1 px-2 py-0.5 rounded bg-slate-900 text-amber-300 font-mono">sudo bash <?= htmlspecialchars(dirname(__DIR__)); ?>/scripts/setup-expire-cron.sh</code>
         </div>
       </div>
@@ -333,29 +346,29 @@ if ($conn['ok']) {
     <!-- User List (Full Width Clean Table) -->
     <div class="card mb-0">
       <div class="card-header">
-        <h3><i class="fa fa-users"></i> Daftar RADIUS Users (<?= count($users); ?>)</h3>
+        <h3><i class="fa fa-users"></i> <?= rad_t('Daftar Pengguna RADIUS', 'RADIUS Users List'); ?> (<?= count($users); ?>)</h3>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="openRadiusModal('modalAddUser')" class="btn bg-primary">
-            <i class="fa fa-user-plus"></i> Tambah User
+            <i class="fa fa-user-plus"></i> <?= rad_t('Tambah User', 'Add User'); ?>
           </button>
           <button type="button" onclick="openRadiusModal('modalGenVoucher')" class="btn bg-success">
-            <i class="fa fa-magic"></i> Generate Voucher
+            <i class="fa fa-magic"></i> <?= rad_t('Generate Voucher', 'Generate Vouchers'); ?>
           </button>
         </div>
       </div>
       <div class="card-body space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <input id="filterTable" type="text" class="form-control max-w-[180px]" placeholder="Search user...">
+            <input id="filterTable" type="text" class="form-control max-w-[180px]" placeholder="<?= rad_t('Cari user...', 'Search user...'); ?>">
             <select id="filterProfile" class="form-control max-w-[165px]" onchange="applyRadiusFilter()">
-              <option value="">Semua Profile</option>
+              <option value=""><?= rad_t('Semua Profil', 'All Profiles'); ?></option>
               <?php foreach ($profiles as $p) {
                 $sel = ($filterProf === $p['groupname']) ? 'selected' : '';
                 echo '<option value="' . htmlspecialchars($p['groupname']) . '" ' . $sel . '>' . htmlspecialchars($p['groupname']) . '</option>';
               } ?>
             </select>
             <select id="filterComment" class="form-control max-w-[240px]" onchange="applyRadiusFilter()">
-              <option value="">-- Pilih Comment / Batch --</option>
+              <option value=""><?= rad_t('-- Pilih Comment / Batch --', '-- Select Comment / Batch --'); ?></option>
               <?php foreach ($commentBatches as $cb) {
                 $sel = ($filterComm === $cb['comment']) ? 'selected' : '';
                 $lbl = $cb['comment'] . ($cb['groupname'] !== '' ? ' (' . $cb['groupname'] . ')' : '') . ' [' . (int)$cb['qty'] . ']';
@@ -365,15 +378,15 @@ if ($conn['ok']) {
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="btn bg-primary" title="Print Template Default (wajib pilih Comment)" onclick="printRadiusV('qr','no')"><i class="fa fa-print"></i> Print</button>
-            <button type="button" class="btn bg-primary" title="Print dengan QR Code (wajib pilih Comment)" onclick="printRadiusV('qr','yes')"><i class="fa fa-qrcode"></i> QR</button>
-            <button type="button" class="btn bg-primary" title="Print Template Small (wajib pilih Comment)" onclick="printRadiusV('small','yes')"><i class="fa fa-print"></i> Small</button>
-            <button type="button" class="btn bg-secondary" title="Print Template Thermal 58mm (wajib pilih Comment)" onclick="printRadiusV('thermal','yes')"><i class="fa fa-ticket"></i> Thermal</button>
+            <button type="button" class="btn bg-primary" title="<?= rad_t('Print Template Default (wajib pilih Comment)', 'Print Default Template (Comment required)'); ?>" onclick="printRadiusV('qr','no')"><i class="fa fa-print"></i> Print</button>
+            <button type="button" class="btn bg-primary" title="<?= rad_t('Print dengan QR Code (wajib pilih Comment)', 'Print with QR Code (Comment required)'); ?>" onclick="printRadiusV('qr','yes')"><i class="fa fa-qrcode"></i> QR</button>
+            <button type="button" class="btn bg-primary" title="<?= rad_t('Print Template Small (wajib pilih Comment)', 'Print Small Template (Comment required)'); ?>" onclick="printRadiusV('small','yes')"><i class="fa fa-print"></i> Small</button>
+            <button type="button" class="btn bg-secondary" title="<?= rad_t('Print Template Thermal 58mm (wajib pilih Comment)', 'Print 58mm Thermal Template (Comment required)'); ?>" onclick="printRadiusV('thermal','yes')"><i class="fa fa-ticket"></i> Thermal</button>
             <button type="button" class="btn bg-secondary" onclick="exportRadiusCSV()"><i class="fa fa-download"></i> CSV</button>
-            <a href="./?radius=users&run_expire=1&session=<?= $session; ?>" class="btn bg-warning" title="Cek & hapus user RADIUS yang sudah melewati masa aktif"><i class="fa fa-clock-o"></i> Cek Expired</a>
+            <a href="./?radius=users&run_expire=1&session=<?= $session; ?>" class="btn bg-warning" title="<?= rad_t('Cek & hapus user RADIUS yang sudah melewati masa aktif', 'Check & remove expired RADIUS users'); ?>"><i class="fa fa-clock-o"></i> <?= rad_t('Cek Expired', 'Check Expired'); ?></a>
             <?php if ($filterComm !== '') { ?>
-              <button type="button" class="btn bg-danger" onclick="mikhmonConfirmDelete('Yakin ingin menghapus semua user RADIUS pada batch <b><?= htmlspecialchars($filterComm); ?></b>?', function(){ window.location='./?radius=users&del_comment=<?= urlencode($filterComm); ?>&session=<?= $session; ?>'; })">
-                <i class="fa fa-trash"></i> Hapus Batch
+              <button type="button" class="btn bg-danger" onclick="mikhmonConfirmDelete('<?= rad_t('Yakin ingin menghapus semua user RADIUS pada batch', 'Are you sure you want to delete all RADIUS users in batch'); ?> <b><?= htmlspecialchars($filterComm); ?></b>?', function(){ window.location='./?radius=users&del_comment=<?= urlencode($filterComm); ?>&session=<?= $session; ?>'; })">
+                <i class="fa fa-trash"></i> <?= rad_t('Hapus Batch', 'Delete Batch'); ?>
               </button>
             <?php } ?>
           </div>
@@ -383,26 +396,26 @@ if ($conn['ok']) {
           <table id="dataTable" class="table table-bordered table-hover text-nowrap">
             <thead>
               <tr>
-                <th class="w-12 text-center">Aksi</th>
+                <th class="w-12 text-center"><?= rad_t('Aksi', 'Action'); ?></th>
                 <th class="w-12">No</th>
                 <th>Username</th>
                 <th class="text-center w-20">Print</th>
                 <th>Password</th>
-                <th>Profile</th>
-                <th>Status / Expire</th>
-                <th>Comment</th>
+                <th><?= rad_t('Profil', 'Profile'); ?></th>
+                <th><?= rad_t('Status / Expired', 'Status / Expire'); ?></th>
+                <th><?= rad_t('Komentar', 'Comment'); ?></th>
               </tr>
             </thead>
             <tbody>
               <?php if (count($users) === 0) { ?>
-                <tr><td colspan="8" class="text-center py-8 text-slate-400">Belum ada user RADIUS. Klik <b>Tambah User</b> atau <b>Generate Voucher</b>.</td></tr>
+                <tr><td colspan="8" class="text-center py-8 text-slate-400"><?= rad_t('Belum ada user RADIUS. Klik <b>Tambah User</b> atau <b>Generate Voucher</b>.', 'No RADIUS users yet. Click <b>Add User</b> or <b>Generate Vouchers</b>.'); ?></td></tr>
               <?php } else {
                 $no = 1;
                 foreach ($users as $u) { ?>
                   <tr>
                     <td class="text-center">
-                      <i class="fa fa-trash text-danger pointer" title="Hapus User"
-                         onclick="mikhmonConfirmDelete('Yakin ingin menghapus user RADIUS <b><?= htmlspecialchars($u['username']); ?></b>?', function(){ window.location='./?radius=users&del_user=<?= urlencode($u['username']); ?>&session=<?= $session; ?>'; })"></i>
+                      <i class="fa fa-trash text-danger pointer" title="<?= rad_t('Hapus User', 'Delete User'); ?>"
+                         onclick="mikhmonConfirmDelete('<?= rad_t('Yakin ingin menghapus user RADIUS', 'Are you sure you want to delete RADIUS user'); ?> <b><?= htmlspecialchars($u['username']); ?></b>?', function(){ window.location='./?radius=users&del_user=<?= urlencode($u['username']); ?>&session=<?= $session; ?>'; })"></i>
                     </td>
                     <td><?= $no++; ?></td>
                     <td class="font-mono font-semibold"><?= htmlspecialchars($u['username']); ?></td>
@@ -426,18 +439,18 @@ if ($conn['ok']) {
                     </td>
                     <td>
                       <?php if (!empty($u['expiration'])) { ?>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300" title="Login pertama: <?= htmlspecialchars($u['first_login']); ?>">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300" title="<?= rad_t('Login pertama', 'First login'); ?>: <?= htmlspecialchars($u['first_login']); ?>">
                           Exp: <?= htmlspecialchars($u['expiration']); ?>
                         </span>
                       <?php } elseif (!empty($u['first_login'])) { ?>
-                        <span class="text-xs text-emerald-600 dark:text-emerald-400">Aktif (<?= htmlspecialchars($u['first_login']); ?>)</span>
+                        <span class="text-xs text-emerald-600 dark:text-emerald-400"><?= rad_t('Aktif', 'Active'); ?> (<?= htmlspecialchars($u['first_login']); ?>)</span>
                       <?php } else { ?>
-                        <span class="text-xs text-slate-400">Belum dipakai</span>
+                        <span class="text-xs text-slate-400"><?= rad_t('Belum dipakai', 'Unused'); ?></span>
                       <?php } ?>
                     </td>
                     <td>
                       <?php if (!empty($u['comment'])) { ?>
-                        <a href="./?radius=users&comment=<?= urlencode($u['comment']); ?>&session=<?= $session; ?>" title="Filter batch <?= htmlspecialchars($u['comment']); ?>" class="text-xs font-mono">
+                        <a href="./?radius=users&comment=<?= urlencode($u['comment']); ?>&session=<?= $session; ?>" title="<?= rad_t('Filter batch', 'Filter batch'); ?> <?= htmlspecialchars($u['comment']); ?>" class="text-xs font-mono">
                           <i class="fa fa-search"></i> <?= htmlspecialchars($u['comment']); ?>
                         </a>
                       <?php } else { ?>
@@ -458,7 +471,7 @@ if ($conn['ok']) {
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
           <h3 class="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
-            <i class="fa fa-user-plus text-indigo-500"></i> Tambah User RADIUS
+            <i class="fa fa-user-plus text-indigo-500"></i> <?= rad_t('Tambah User RADIUS', 'Add RADIUS User'); ?>
           </h3>
           <button type="button" onclick="closeRadiusModal('modalAddUser')" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
             <i class="fa fa-times"></i>
@@ -476,21 +489,21 @@ if ($conn['ok']) {
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Profile</label>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Profil', 'Profile'); ?></label>
             <select name="profile" class="form-control">
-              <option value="">-- Tanpa Profile --</option>
+              <option value=""><?= rad_t('-- Tanpa Profil --', '-- No Profile --'); ?></option>
               <?php foreach ($profiles as $p) {
                 echo '<option value="' . htmlspecialchars($p['groupname']) . '">' . htmlspecialchars($p['groupname']) . '</option>';
               } ?>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Comment <span class="font-normal text-slate-400">(opsional)</span></label>
-            <input type="text" name="comment" class="form-control" placeholder="Opsional">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Komentar', 'Comment'); ?> <span class="font-normal text-slate-400">(<?= rad_t('opsional', 'optional'); ?>)</span></label>
+            <input type="text" name="comment" class="form-control" placeholder="<?= rad_t('Opsional', 'Optional'); ?>">
           </div>
           <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button type="button" onclick="closeRadiusModal('modalAddUser')" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> Batal</button>
-            <button type="submit" name="add_user" class="btn bg-primary px-4 py-2"><i class="fa fa-save"></i> Tambah User</button>
+            <button type="button" onclick="closeRadiusModal('modalAddUser')" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> <?= rad_t('Batal', 'Cancel'); ?></button>
+            <button type="submit" name="add_user" class="btn bg-primary px-4 py-2"><i class="fa fa-save"></i> <?= rad_t('Tambah User', 'Add User'); ?></button>
           </div>
         </form>
       </div>
@@ -501,7 +514,7 @@ if ($conn['ok']) {
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
           <h3 class="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
-            <i class="fa fa-magic text-emerald-500"></i> Generate Voucher RADIUS
+            <i class="fa fa-magic text-emerald-500"></i> <?= rad_t('Generate Voucher RADIUS', 'Generate RADIUS Vouchers'); ?>
           </h3>
           <button type="button" onclick="closeRadiusModal('modalGenVoucher')" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
             <i class="fa fa-times"></i>
@@ -527,21 +540,16 @@ if ($conn['ok']) {
               <input type="text" name="prefix" class="form-control" placeholder="vc-">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Panjang</label>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Panjang', 'Length'); ?></label>
               <select name="length" class="form-control">
-                <option value="4">4 Karakter</option>
-                <option value="5">5 Karakter</option>
-                <option value="6" selected>6 Karakter</option>
-                <option value="7">7 Karakter</option>
-                <option value="8">8 Karakter</option>
-                <option value="9">9 Karakter</option>
-                <option value="10">10 Karakter</option>
-                <option value="11">11 Karakter</option>
-                <option value="12">12 Karakter</option>
+                <?php for ($l = 4; $l <= 12; $l++) {
+                  $selL = ($l === 6) ? ' selected' : '';
+                  echo '<option value="' . $l . '"' . $selL . '>' . $l . ' ' . rad_t('Karakter', 'Chars') . '</option>';
+                } ?>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Karakter</label>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Karakter', 'Character'); ?></label>
               <select name="charset" class="form-control">
                 <option value="mix">abc234</option>
                 <option value="mixup">ABC234</option>
@@ -552,21 +560,21 @@ if ($conn['ok']) {
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Profile</label>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Profil', 'Profile'); ?></label>
             <select name="profile" class="form-control" required>
-              <option value="">-- Pilih Profile --</option>
+              <option value=""><?= rad_t('-- Pilih Profil --', '-- Select Profile --'); ?></option>
               <?php foreach ($profiles as $p) {
                 echo '<option value="' . htmlspecialchars($p['groupname']) . '">' . htmlspecialchars($p['groupname']) . '</option>';
               } ?>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Comment / Nama Batch <span class="font-normal text-slate-400">(opsional)</span></label>
-            <input type="text" name="comment" class="form-control" placeholder="Otomatis: vc-xxx-mm.dd.yy">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Komentar / Nama Batch', 'Comment / Batch Name'); ?> <span class="font-normal text-slate-400">(<?= rad_t('opsional', 'optional'); ?>)</span></label>
+            <input type="text" name="comment" class="form-control" placeholder="<?= rad_t('Otomatis: vc-xxx-mm.dd.yy', 'Auto: vc-xxx-mm.dd.yy'); ?>">
           </div>
           <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button type="button" onclick="closeRadiusModal('modalGenVoucher')" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> Batal</button>
-            <button type="submit" name="gen_users" class="btn bg-success px-4 py-2"><i class="fa fa-magic"></i> Generate Voucher</button>
+            <button type="button" onclick="closeRadiusModal('modalGenVoucher')" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> <?= rad_t('Batal', 'Cancel'); ?></button>
+            <button type="submit" name="gen_users" class="btn bg-success px-4 py-2"><i class="fa fa-magic"></i> <?= rad_t('Generate Voucher', 'Generate Vouchers'); ?></button>
           </div>
         </form>
       </div>
@@ -624,8 +632,11 @@ if ($conn['ok']) {
     if (comm === '') {
       mikhmonAlert(
         'info',
-        'Pilih Comment / Batch Terlebih Dahulu',
-        'Silakan pilih salah satu <b>Comment / Batch</b> terlebih dahulu sebelum mencetak voucher agar user lama yang sudah terpakai tidak ikut tercetak.',
+        <?= json_encode(rad_t('Pilih Comment / Batch Terlebih Dahulu', 'Select Comment / Batch First')); ?>,
+        <?= json_encode(rad_t(
+          'Silakan pilih salah satu <b>Comment / Batch</b> terlebih dahulu sebelum mencetak voucher agar user lama yang sudah terpakai tidak ikut tercetak.',
+          'Please select a <b>Comment / Batch</b> first before printing vouchers so old/used vouchers are not printed.'
+        )); ?>,
         function() {
           document.getElementById('filterComment').focus();
         }

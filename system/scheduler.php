@@ -81,7 +81,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 
 	echo "<tr>";
 	?>
-  	<td style='text-align:center;'><i class='fa fa-minus-square text-danger pointer' onclick="mikhmonConfirmDelete('Yakin ingin menghapus scheduler <b><?= $name; ?></b>?', function(){ loadpage('./?remove-scheduler=<?= $id; ?>&session=<?= $session; ?>'); })" title='Remove <?= $name; ?>'></i>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp
+  	<td style='text-align:center;'><i class='fa fa-minus-square text-danger pointer' onclick="mikhmonConfirmDelete('<?= ($langid == 'id') ? 'Yakin ingin menghapus scheduler' : 'Are you sure you want to delete scheduler'; ?> <b><?= $name; ?></b>?', function(){ loadpage('./?remove-scheduler=<?= $id; ?>&session=<?= $session; ?>'); })" title='Remove <?= $name; ?>'></i>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp
   	<?php
 
 		if ($disabled == "true") {

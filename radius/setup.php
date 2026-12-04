@@ -39,7 +39,7 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
           <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Server OS</div>
           <div class="font-bold text-slate-800 dark:text-slate-100 mt-0.5"><?= htmlspecialchars($svc['os']); ?></div>
           <div class="text-xs text-slate-500 dark:text-slate-400">
-            <?= $svc['is_linux'] ? ($svc['sudo_ready'] ? '<span class="text-emerald-500 font-medium">1-Klik Installer Siap</span>' : '<span class="text-amber-500 font-medium">Perlu setup-sudoers.sh</span>') : 'Mode Remote DB'; ?>
+            <?= $svc['is_linux'] ? ($svc['sudo_ready'] ? '<span class="text-emerald-500 font-medium">' . rad_t('1-Klik Installer Siap', '1-Click Installer Ready') . '</span>' : '<span class="text-amber-500 font-medium">' . rad_t('Perlu setup-sudoers.sh', 'Needs setup-sudoers.sh') . '</span>') : rad_t('Mode Remote DB', 'Remote DB Mode'); ?>
           </div>
         </div>
       </div>
@@ -53,7 +53,7 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
         <div class="box-group-area">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">FreeRADIUS</div>
           <div class="font-bold mt-0.5 <?= $svc['active'] ? 'text-emerald-500' : 'text-slate-700 dark:text-slate-200'; ?>">
-            <?= $svc['is_linux'] ? ($svc['active'] ? 'Running (Active)' : ($svc['installed'] ? 'Stopped' : 'Belum Terinstall')) : 'Remote Server'; ?>
+            <?= $svc['is_linux'] ? ($svc['active'] ? rad_t('Berjalan (Aktif)', 'Running (Active)') : ($svc['installed'] ? rad_t('Berhenti', 'Stopped') : rad_t('Belum Terinstall', 'Not Installed'))) : rad_t('Server Remote', 'Remote Server'); ?>
           </div>
           <div class="text-xs text-slate-500 dark:text-slate-400">Auth 1812 &middot; Acct 1813 &middot; CoA <?= (int)$cfg['coa_port']; ?></div>
         </div>
@@ -68,7 +68,7 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
         <div class="box-group-area">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Database RADIUS</div>
           <div class="font-bold mt-0.5 <?= $dbOk ? 'text-emerald-500' : 'text-amber-500'; ?>">
-            <?= $dbOk ? 'Connected' : 'Not Connected'; ?>
+            <?= $dbOk ? rad_t('Terhubung', 'Connected') : rad_t('Belum Terhubung', 'Not Connected'); ?>
           </div>
           <div class="text-xs text-slate-500 dark:text-slate-400 truncate"><?= htmlspecialchars($cfg['db_host'] . ' / ' . $cfg['db_name']); ?></div>
         </div>
@@ -95,7 +95,7 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
     <div class="col-span-12 lg:col-span-6 space-y-4">
       <div class="card mb-0">
         <div class="card-header">
-          <h3><i class="fa fa-download"></i> 1-Klik Install FreeRADIUS (Ubuntu Server)</h3>
+          <h3><i class="fa fa-download"></i> <?= rad_t('1-Klik Install FreeRADIUS (Ubuntu Server)', '1-Click FreeRADIUS Installer (Ubuntu Server)'); ?></h3>
           <?php if ($svc['is_linux'] && $svc['installed']) { ?>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="radiusService('restart')" class="btn bg-primary"><i class="fa fa-refresh"></i> Restart</button>
@@ -109,64 +109,70 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
         </div>
         <div class="card-body space-y-4">
           <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Otomatis menginstall <b>FreeRADIUS 3</b>, <b>MariaDB</b>, modul <code>freeradius-mysql</code>, <code>radclient</code> (CoA), mengimport schema database, mengaktifkan modul SQL, dan membuka port UDP <code>1812/1813/3799</code> pada Ubuntu 20.04 / 22.04 / 24.04.
+            <?= rad_t(
+              'Otomatis menginstall <b>FreeRADIUS 3</b>, <b>MariaDB</b>, modul <code>freeradius-mysql</code>, <code>radclient</code> (CoA), mengimport schema database, mengaktifkan modul SQL, dan membuka port UDP <code>1812/1813/3799</code> pada Ubuntu 20.04 / 22.04 / 24.04.',
+              'Automatically installs <b>FreeRADIUS 3</b>, <b>MariaDB</b>, <code>freeradius-mysql</code>, <code>radclient</code> (CoA), imports database schema, enables SQL module, and opens UDP ports <code>1812/1813/3799</code> on Ubuntu 20.04 / 22.04 / 24.04.'
+            ); ?>
           </p>
 
           <form id="formInstallRadius" class="space-y-3" onsubmit="return runInstallRadius(event)">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Database Name</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Nama Database', 'Database Name'); ?></label>
                 <input type="text" name="db_name" class="form-control" value="<?= htmlspecialchars($cfg['db_name']); ?>" required>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Database User</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('User Database', 'Database User'); ?></label>
                 <input type="text" name="db_user" class="form-control" value="<?= htmlspecialchars($cfg['db_user']); ?>" required>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Database Password</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Password Database', 'Database Password'); ?></label>
                 <input type="text" name="db_pass" class="form-control" value="<?= htmlspecialchars($cfg['db_pass'] ?: 'MikhmonRad2026!'); ?>" required>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Default RADIUS Secret</label>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Default Secret RADIUS', 'Default RADIUS Secret'); ?></label>
                 <input type="text" name="secret" class="form-control" value="<?= htmlspecialchars($cfg['default_secret']); ?>" required>
               </div>
             </div>
 
             <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
               <input type="checkbox" name="allow_remote_db" value="1" class="rounded border-slate-400">
-              <span>Izinkan akses Remote MySQL (port 3306) agar bisa dikelola dari Mikhmon di PC/server lain</span>
+              <span><?= rad_t('Izinkan akses Remote MySQL (port 3306) agar bisa dikelola dari Mikhmon di PC/server lain', 'Allow Remote MySQL access (port 3306) so it can be managed from Mikhmon on another PC/server'); ?></span>
             </label>
 
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              <button type="submit" id="btnInstallRadius" class="btn bg-primary px-4 py-2" <?= !$svc['is_linux'] ? 'title="Jalankan di server Ubuntu"' : ''; ?>>
-                <i class="fa fa-bolt"></i> Install FreeRADIUS Sekarang
+              <button type="submit" id="btnInstallRadius" class="btn bg-primary px-4 py-2" <?= !$svc['is_linux'] ? 'title="' . rad_t('Jalankan di server Ubuntu', 'Run on Ubuntu server') . '"' : ''; ?>>
+                <i class="fa fa-bolt"></i> <?= rad_t('Install FreeRADIUS Sekarang', 'Install FreeRADIUS Now'); ?>
               </button>
               <span id="installSpinner" class="hidden text-xs text-indigo-500 font-medium">
-                <i class="fa fa-circle-o-notch fa-spin mr-1"></i> Sedang menginstall (1-3 menit)...
+                <i class="fa fa-circle-o-notch fa-spin mr-1"></i> <?= rad_t('Sedang menginstall (1-3 menit)...', 'Installing (1-3 minutes)...'); ?>
               </span>
             </div>
           </form>
 
           <!-- Terminal Output Box -->
           <div id="installLogWrap" class="hidden">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Log Instalasi</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1"><?= rad_t('Log Instalasi', 'Installation Log'); ?></div>
             <pre id="installLog" class="w-full max-h-60 overflow-auto rounded-xl p-3 bg-slate-950 text-emerald-400 border border-slate-800 font-mono text-[11px] leading-relaxed whitespace-pre-wrap"></pre>
           </div>
 
           <!-- CLI Setup Instructions (Ubuntu) -->
           <div class="rounded-xl p-4 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5">
             <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-              <i class="fa fa-terminal text-indigo-500 dark:text-indigo-400"></i> Perintah Persiapan di Ubuntu Server
+              <i class="fa fa-terminal text-indigo-500 dark:text-indigo-400"></i> <?= rad_t('Perintah Persiapan di Ubuntu Server', 'Ubuntu Server Preparation Commands'); ?>
             </div>
             <p class="text-xs text-slate-600 dark:text-slate-300">
-              Agar tombol <b>Install FreeRADIUS Sekarang</b> bisa jalan langsung dari web, jalankan sekali di SSH Ubuntu:
+              <?= rad_t(
+                'Agar tombol <b>Install FreeRADIUS Sekarang</b> bisa jalan langsung dari web, jalankan sekali di SSH Ubuntu:',
+                'To enable the <b>Install FreeRADIUS Now</b> button from Web UI, run once in Ubuntu SSH:'
+              ); ?>
             </p>
             <div class="flex items-center gap-2">
               <code id="cmdSudoers" class="flex-1 min-w-0 whitespace-nowrap px-3 py-2 rounded-lg bg-slate-950 text-sky-400 border border-slate-700/80 font-mono text-xs overflow-x-auto">sudo bash <?= htmlspecialchars(str_replace('\\', '/', $appDir)); ?>/scripts/setup-sudoers.sh</code>
               <button type="button" onclick="copyText('cmdSudoers')" class="btn bg-secondary shrink-0 py-2" title="Copy"><i class="fa fa-copy"></i></button>
             </div>
             <p class="text-xs text-slate-600 dark:text-slate-300 pt-1">
-              Atau install langsung lewat terminal Ubuntu tanpa web:
+              <?= rad_t('Atau install langsung lewat terminal Ubuntu tanpa web:', 'Or install directly via Ubuntu terminal without web:'); ?>
             </p>
             <div class="flex items-center gap-2">
               <code id="cmdInstall" class="flex-1 min-w-0 whitespace-nowrap px-3 py-2 rounded-lg bg-slate-950 text-emerald-400 border border-slate-700/80 font-mono text-xs overflow-x-auto">sudo bash scripts/install-radius.sh --db-pass=MikhmonRad2026! --secret=<?= htmlspecialchars($cfg['default_secret']); ?> --allow-remote-db=1</code>
@@ -182,14 +188,14 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
       <!-- Database Connection Card -->
       <div class="card mb-0">
         <div class="card-header">
-          <h3><i class="fa fa-database"></i> Koneksi Database FreeRADIUS (Lokal / Remote)</h3>
+          <h3><i class="fa fa-database"></i> <?= rad_t('Koneksi Database FreeRADIUS (Lokal / Remote)', 'FreeRADIUS Database Connection (Local / Remote)'); ?></h3>
         </div>
         <div class="card-body">
           <form id="formRadiusDb" class="space-y-3" onsubmit="return saveRadiusConfig(event, 'save_config')">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div class="sm:col-span-2">
                 <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">DB Host / IP Ubuntu</label>
-                <input type="text" name="db_host" class="form-control" value="<?= htmlspecialchars($cfg['db_host']); ?>" placeholder="127.0.0.1 atau IP Ubuntu" required>
+                <input type="text" name="db_host" class="form-control" value="<?= htmlspecialchars($cfg['db_host']); ?>" placeholder="<?= rad_t('127.0.0.1 atau IP Ubuntu', '127.0.0.1 or Ubuntu IP'); ?>" required>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">DB Port</label>
@@ -214,8 +220,8 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">IP Server RADIUS</label>
-                <input type="text" name="radius_ip" id="syncRadiusIp" class="form-control" value="<?= htmlspecialchars($cfg['radius_ip']); ?>" placeholder="IP Ubuntu untuk MikroTik" required>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('IP Server RADIUS', 'RADIUS Server IP'); ?></label>
+                <input type="text" name="radius_ip" id="syncRadiusIp" class="form-control" value="<?= htmlspecialchars($cfg['radius_ip']); ?>" placeholder="<?= rad_t('IP Ubuntu untuk MikroTik', 'Ubuntu IP for MikroTik'); ?>" required>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Default Secret</label>
@@ -228,8 +234,8 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
             </div>
 
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              <button type="submit" class="btn bg-primary px-4 py-2"><i class="fa fa-save"></i> Simpan &amp; Konek</button>
-              <button type="button" onclick="saveRadiusConfig(event, 'test_db')" class="btn bg-secondary px-4 py-2"><i class="fa fa-plug"></i> Test Koneksi</button>
+              <button type="submit" class="btn bg-primary px-4 py-2"><i class="fa fa-save"></i> <?= rad_t('Simpan & Konek', 'Save & Connect'); ?></button>
+              <button type="button" onclick="saveRadiusConfig(event, 'test_db')" class="btn bg-secondary px-4 py-2"><i class="fa fa-plug"></i> <?= rad_t('Test Koneksi', 'Test Connection'); ?></button>
             </div>
           </form>
         </div>
@@ -238,17 +244,20 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
       <!-- Auto-Sync MikroTik Card -->
       <div class="card mb-0">
         <div class="card-header">
-          <h3><i class="fa fa-magic"></i> Auto-Config RADIUS di MikroTik (<?= htmlspecialchars($identity); ?>)</h3>
+          <h3><i class="fa fa-magic"></i> <?= rad_t('Auto-Config RADIUS di MikroTik', 'Auto-Config RADIUS on MikroTik'); ?> (<?= htmlspecialchars($identity); ?>)</h3>
         </div>
         <div class="card-body space-y-3">
           <p class="text-xs text-slate-500 dark:text-slate-400">
-            Otomatis menambahkan entry <code>/radius</code> (Hotspot, port 1812/1813), mengaktifkan <code>/radius incoming</code> (CoA), mengaktifkan <code>use-radius=yes</code> pada Hotspot Server Profile, dan mendaftarkan router ke tabel <code>nas</code> FreeRADIUS.
+            <?= rad_t(
+              'Otomatis menambahkan entry <code>/radius</code> (Hotspot, port 1812/1813), mengaktifkan <code>/radius incoming</code> (CoA), mengaktifkan <code>use-radius=yes</code> + accounting 1 menit pada Hotspot Server Profile, dan mendaftarkan router ke tabel <code>nas</code> FreeRADIUS.',
+              'Automatically adds <code>/radius</code> entry (Hotspot, ports 1812/1813), enables <code>/radius incoming</code> (CoA), enables <code>use-radius=yes</code> + 1m accounting on Hotspot Server Profile, and registers this router in FreeRADIUS <code>nas</code> table.'
+            ); ?>
           </p>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Pilih Hotspot Server Profile</label>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Pilih Hotspot Server Profile', 'Select Hotspot Server Profile'); ?></label>
             <select id="hsProfileId" class="form-control">
-              <option value="">-- Hanya tambah /radius (tanpa ubah Server Profile) --</option>
+              <option value=""><?= rad_t('-- Hanya tambah /radius (tanpa ubah Server Profile) --', '-- Only add /radius (do not modify Server Profile) --'); ?></option>
               <?php foreach ($hsProfiles as $hp) {
                 $useRad = (isset($hp['use-radius']) && $hp['use-radius'] === 'true') ? ' [RADIUS ON]' : '';
                 echo '<option value="' . htmlspecialchars($hp['.id']) . '">' . htmlspecialchars($hp['name'] . $useRad) . '</option>';
@@ -257,7 +266,7 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
           </div>
 
           <button type="button" onclick="syncMikrotikRadius()" class="btn bg-success px-4 py-2">
-            <i class="fa fa-exchange"></i> Sync RADIUS ke MikroTik Sekarang
+            <i class="fa fa-exchange"></i> <?= rad_t('Sync RADIUS ke MikroTik Sekarang', 'Sync RADIUS to MikroTik Now'); ?>
           </button>
 
           <?php if (count($mtRadius) > 0) { ?>
@@ -295,7 +304,7 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
     var txt = document.getElementById(id).innerText;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(txt).then(function() {
-        mikhmonAlert('info', 'Tersalin', 'Perintah berhasil disalin ke clipboard.');
+        mikhmonAlert('info', <?= json_encode(rad_t('Tersalin', 'Copied')); ?>, <?= json_encode(rad_t('Perintah berhasil disalin ke clipboard.', 'Command copied to clipboard.')); ?>);
       });
     }
   }
@@ -303,7 +312,7 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
   function runInstallRadius(e) {
     e.preventDefault();
     var form = document.getElementById('formInstallRadius');
-    mikhmonAlert('confirm', 'Install FreeRADIUS', 'Mulai install FreeRADIUS & MariaDB di server Ubuntu sekarang? Proses memakan waktu 1-3 menit.', function(ok) {
+    mikhmonAlert('confirm', 'Install FreeRADIUS', <?= json_encode(rad_t('Mulai install FreeRADIUS & MariaDB di server Ubuntu sekarang? Proses memakan waktu 1-3 menit.', 'Start installing FreeRADIUS & MariaDB on Ubuntu server now? This takes 1-3 minutes.')); ?>, function(ok) {
       if (!ok) return;
       var btn = document.getElementById('btnInstallRadius');
       var spin = document.getElementById('installSpinner');
@@ -323,14 +332,14 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
             document.getElementById('installLogWrap').classList.remove('hidden');
             document.getElementById('installLog').textContent = res.output;
           }
-          mikhmonAlert(res.ok ? 'success' : 'error', res.ok ? 'Instalasi Berhasil' : 'Instalasi Gagal', res.message, function() {
+          mikhmonAlert(res.ok ? 'success' : 'error', res.ok ? <?= json_encode(rad_t('Instalasi Berhasil', 'Installation Succeeded')); ?> : <?= json_encode(rad_t('Instalasi Gagal', 'Installation Failed')); ?>, res.message, function() {
             if (res.ok) location.reload();
           });
         },
         error: function(xhr) {
           btn.disabled = false;
           spin.classList.add('hidden');
-          mikhmonAlert('error', 'Error', 'Request gagal (' + xhr.status + ').');
+          mikhmonAlert('error', 'Error', <?= json_encode(rad_t('Request gagal', 'Request failed')); ?> + ' (' + xhr.status + ').');
         }
       });
     });
@@ -349,7 +358,7 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
     if (e) e.preventDefault();
     var data = $('#formRadiusDb').serialize() + '&action=' + actionName;
     $.post('./radius/action.php', data, function(res) {
-      mikhmonAlert(res.ok ? 'success' : 'error', actionName === 'save_config' ? 'Konfigurasi RADIUS' : 'Test Koneksi', res.message, function() {
+      mikhmonAlert(res.ok ? 'success' : 'error', actionName === 'save_config' ? <?= json_encode(rad_t('Konfigurasi RADIUS', 'RADIUS Configuration')); ?> : <?= json_encode(rad_t('Test Koneksi', 'Test Connection')); ?>, res.message, function() {
         if (res.ok && actionName === 'save_config') location.reload();
       });
     }, 'json');
@@ -365,7 +374,7 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
       secret: document.getElementById('syncSecret').value,
       coa_port: document.getElementById('syncCoaPort').value
     };
-    mikhmonAlert('confirm', 'Sync ke MikroTik', 'Tambahkan konfigurasi RADIUS ke MikroTik <b><?= htmlspecialchars($identity); ?></b>?', function(ok) {
+    mikhmonAlert('confirm', <?= json_encode(rad_t('Sync ke MikroTik', 'Sync to MikroTik')); ?>, <?= json_encode(rad_t('Tambahkan konfigurasi RADIUS ke MikroTik ', 'Add RADIUS configuration to MikroTik ')); ?> + '<b><?= htmlspecialchars($identity); ?></b>?', function(ok) {
       if (!ok) return;
       $.post('./radius/action.php', payload, function(res) {
         mikhmonAlert(res.ok ? 'success' : 'error', 'Sync MikroTik', res.message, function() {

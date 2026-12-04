@@ -39,9 +39,9 @@ if ($conn['ok']) {
         <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-500 flex items-center justify-center text-2xl">
           <i class="fa fa-database"></i>
         </div>
-        <h3 class="text-base font-bold text-slate-800 dark:text-white">Database FreeRADIUS Belum Terhubung</h3>
+        <h3 class="text-base font-bold text-slate-800 dark:text-white"><?= rad_t('Database FreeRADIUS Belum Terhubung', 'FreeRADIUS Database Not Connected'); ?></h3>
         <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto"><?= htmlspecialchars($conn['error']); ?></p>
-        <a href="./?radius=setup&session=<?= $session; ?>" class="btn bg-primary px-4 py-2"><i class="fa fa-cog"></i> Buka RADIUS Setup</a>
+        <a href="./?radius=setup&session=<?= $session; ?>" class="btn bg-primary px-4 py-2"><i class="fa fa-cog"></i> <?= rad_t('Buka RADIUS Setup', 'Open RADIUS Setup'); ?></a>
       </div>
     </div>
   <?php } else { ?>
@@ -50,7 +50,7 @@ if ($conn['ok']) {
       <div class="box bg-blue">
         <div class="flex items-center justify-between">
           <div>
-            <div class="text-xs text-white/80 font-medium">Active Sessions (Online)</div>
+            <div class="text-xs text-white/80 font-medium"><?= rad_t('Sesi Aktif (Online)', 'Active Sessions (Online)'); ?></div>
             <div id="statActiveCount" class="text-2xl font-bold mt-1"><?= $activeCount; ?></div>
           </div>
           <i class="fa fa-wifi text-2xl text-white/70"></i>
@@ -60,7 +60,7 @@ if ($conn['ok']) {
       <div class="box bg-green">
         <div class="flex items-center justify-between">
           <div>
-            <div class="text-xs text-white/80 font-medium">Total Sesi Hari Ini</div>
+            <div class="text-xs text-white/80 font-medium"><?= rad_t('Total Sesi Hari Ini', 'Total Sessions Today'); ?></div>
             <div id="statTodayCount" class="text-2xl font-bold mt-1"><?= $todayCount; ?></div>
           </div>
           <i class="fa fa-history text-2xl text-white/70"></i>
@@ -70,7 +70,7 @@ if ($conn['ok']) {
       <div class="box bg-indigo">
         <div class="flex items-center justify-between">
           <div>
-            <div class="text-xs text-white/80 font-medium">Total Traffic Hari Ini</div>
+            <div class="text-xs text-white/80 font-medium"><?= rad_t('Total Traffic Hari Ini', 'Total Traffic Today'); ?></div>
             <div id="statTotalTraffic" class="text-2xl font-bold mt-1"><?= radius_format_bytes($totalTraffic); ?></div>
           </div>
           <i class="fa fa-exchange text-2xl text-white/70"></i>
@@ -81,17 +81,17 @@ if ($conn['ok']) {
     <!-- Table Card -->
     <div class="card mb-0">
       <div class="card-header">
-        <h3><i class="fa fa-list-alt"></i> RADIUS <?= $view === 'active' ? 'Active Sessions' : 'Accounting History'; ?> (<span id="acctRowCount"><?= count($rows); ?></span>)</h3>
+        <h3><i class="fa fa-list-alt"></i> <?= $view === 'active' ? rad_t('Sesi Aktif RADIUS', 'RADIUS Active Sessions') : rad_t('Riwayat Accounting RADIUS', 'RADIUS Accounting History'); ?> (<span id="acctRowCount"><?= count($rows); ?></span>)</h3>
         <div class="flex flex-wrap items-center gap-2">
           <a href="./?radius=accounting&view=active&session=<?= $session; ?>" class="btn <?= $view === 'active' ? 'bg-primary' : 'bg-secondary'; ?>"><i class="fa fa-circle text-emerald-400"></i> Online</a>
-          <a href="./?radius=accounting&view=history&session=<?= $session; ?>" class="btn <?= $view === 'history' ? 'bg-primary' : 'bg-secondary'; ?>"><i class="fa fa-history"></i> Riwayat</a>
+          <a href="./?radius=accounting&view=history&session=<?= $session; ?>" class="btn <?= $view === 'history' ? 'bg-primary' : 'bg-secondary'; ?>"><i class="fa fa-history"></i> <?= rad_t('Riwayat', 'History'); ?></a>
           <?php if ($view === 'active') { ?>
-            <button type="button" id="btnAutoRefresh" onclick="toggleAutoRefresh()" class="btn bg-success" title="Toggle Auto Refresh 5 detik">
+            <button type="button" id="btnAutoRefresh" onclick="toggleAutoRefresh()" class="btn bg-success" title="<?= rad_t('Toggle Auto Refresh 5 detik', 'Toggle 5-second Auto Refresh'); ?>">
               <i class="fa fa-bolt"></i> Auto 5s
             </button>
           <?php } else { ?>
-            <button type="button" onclick="deleteAllHistory()" class="btn bg-danger" title="Hapus semua riwayat sesi selesai">
-              <i class="fa fa-trash"></i> Hapus Riwayat
+            <button type="button" onclick="deleteAllHistory()" class="btn bg-danger" title="<?= rad_t('Hapus semua riwayat sesi selesai', 'Delete all finished session history'); ?>">
+              <i class="fa fa-trash"></i> <?= rad_t('Hapus Riwayat', 'Clear History'); ?>
             </button>
           <?php } ?>
           <button type="button" onclick="refreshLiveAccounting(true)" class="btn bg-secondary" title="Reload"><i id="iconReloadAcct" class="fa fa-refresh"></i></button>
@@ -99,14 +99,14 @@ if ($conn['ok']) {
       </div>
       <div class="card-body space-y-3">
         <div class="max-w-sm">
-          <input id="filterTable" type="text" class="form-control" placeholder="Search username / IP / MAC...">
+          <input id="filterTable" type="text" class="form-control" placeholder="<?= rad_t('Cari username / IP / MAC...', 'Search username / IP / MAC...'); ?>">
         </div>
 
         <div class="overflow box-bordered" style="max-height: 70vh;">
           <table id="dataTable" class="table table-bordered table-hover text-nowrap">
             <thead>
               <tr>
-                <th class="text-center">Aksi</th>
+                <th class="text-center"><?= rad_t('Aksi', 'Action'); ?></th>
                 <th>Username</th>
                 <th>NAS IP</th>
                 <th>Client IP</th>
@@ -120,7 +120,7 @@ if ($conn['ok']) {
             </thead>
             <tbody id="acctTableBody">
               <?php if (count($rows) === 0) { ?>
-                <tr><td colspan="10" class="text-center py-6 text-slate-400">Belum ada data sesi RADIUS.</td></tr>
+                <tr><td colspan="10" class="text-center py-6 text-slate-400"><?= rad_t('Belum ada data sesi RADIUS.', 'No RADIUS session data yet.'); ?></td></tr>
               <?php } else {
                 foreach ($rows as $r) {
                   $isOnline = empty($r['acctstoptime']);
@@ -136,10 +136,10 @@ if ($conn['ok']) {
                           <i class="fa fa-plug"></i> Kick
                         </button>
                       <?php } elseif (!$isOnline) { ?>
-                        <i class="fa fa-trash text-danger pointer" title="Hapus Riwayat"
+                        <i class="fa fa-trash text-danger pointer" title="<?= rad_t('Hapus Riwayat', 'Delete History'); ?>"
                           onclick="deleteHistoryRow(<?= (int)$r['radacctid']; ?>, '<?= htmlspecialchars($r['username'], ENT_QUOTES); ?>')"></i>
                       <?php } else { ?>
-                        <span class="text-xs text-slate-400" title="Sesi masih online">-</span>
+                        <span class="text-xs text-slate-400" title="<?= rad_t('Sesi masih online', 'Session is still online'); ?>">-</span>
                       <?php } ?>
                     </td>
                     <td class="font-mono font-semibold"><?= htmlspecialchars($r['username']); ?></td>
@@ -209,7 +209,7 @@ if ($conn['ok']) {
     var tbody = document.getElementById('acctTableBody');
     if (!tbody) return;
     if (!rows || rows.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" class="text-center py-6 text-slate-400">Belum ada data sesi RADIUS.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center py-6 text-slate-400">' + <?= json_encode(rad_t('Belum ada data sesi RADIUS.', 'No RADIUS session data yet.')); ?> + '</td></tr>';
       return;
     }
     var html = '';
@@ -223,10 +223,10 @@ if ($conn['ok']) {
           + '<i class="fa fa-plug"></i> Kick</button></td>';
       } else if (!r.online) {
         html += '<td class="text-center">'
-          + '<i class="fa fa-trash text-danger pointer" title="Hapus Riwayat" '
+          + '<i class="fa fa-trash text-danger pointer" title="' + <?= json_encode(rad_t('Hapus Riwayat', 'Delete History')); ?> + '" '
           + 'onclick="deleteHistoryRow(' + (parseInt(r.radacctid, 10) || 0) + ',\'' + escHtml(r.username) + '\')"></i></td>';
       } else {
-        html += '<td class="text-center"><span class="text-xs text-slate-400" title="Sesi masih online">-</span></td>';
+        html += '<td class="text-center"><span class="text-xs text-slate-400" title="' + <?= json_encode(rad_t('Sesi masih online', 'Session is still online')); ?> + '">-</span></td>';
       }
       html += '<td class="font-mono font-semibold">' + escHtml(r.username) + '</td>';
       html += '<td class="font-mono">' + escHtml(r.nasipaddress) + '</td>';
@@ -314,7 +314,7 @@ if ($conn['ok']) {
   });
 
   function disconnectRadiusUser(username, framedip, nasip, acctsessionid) {
-    mikhmonConfirmDelete('Putuskan koneksi sesi aktif user <b>' + username + '</b> (' + framedip + ')?', function() {
+    mikhmonConfirmDelete(<?= json_encode(rad_t('Putuskan koneksi sesi aktif user ', 'Disconnect active session for user ')); ?> + '<b>' + username + '</b> (' + framedip + ')?', function() {
       $.post('./radius/action.php', {
         action: 'coa_disconnect',
         username: username,
@@ -331,13 +331,13 @@ if ($conn['ok']) {
   }
 
   function deleteHistoryRow(radacctId, username) {
-    mikhmonConfirmDelete('Yakin ingin menghapus riwayat sesi user <b>' + username + '</b>?', function() {
+    mikhmonConfirmDelete(<?= json_encode(rad_t('Yakin ingin menghapus riwayat sesi user ', 'Are you sure you want to delete session history for user ')); ?> + '<b>' + username + '</b>?', function() {
       $.post('./radius/action.php', {
         action: 'delete_history',
         mode: 'single',
         radacctid: radacctId
       }, function(res) {
-        mikhmonAlert(res.ok ? 'success' : 'error', 'Hapus Riwayat', res.message, function() {
+        mikhmonAlert(res.ok ? 'success' : 'error', <?= json_encode(rad_t('Hapus Riwayat', 'Delete History')); ?>, res.message, function() {
           refreshLiveAccounting(true);
         });
       }, 'json');
@@ -345,12 +345,15 @@ if ($conn['ok']) {
   }
 
   function deleteAllHistory() {
-    mikhmonConfirmDelete('Yakin ingin menghapus <b>semua riwayat sesi yang sudah selesai</b>?<br><span class="text-xs text-slate-400">Sesi yang masih Online tidak akan dihapus.</span>', function() {
+    mikhmonConfirmDelete(<?= json_encode(rad_t(
+      'Yakin ingin menghapus <b>semua riwayat sesi yang sudah selesai</b>?<br><span class="text-xs text-slate-400">Sesi yang masih Online tidak akan dihapus.</span>',
+      'Are you sure you want to delete <b>all finished session history</b>?<br><span class="text-xs text-slate-400">Currently Online sessions will not be deleted.</span>'
+    )); ?>, function() {
       $.post('./radius/action.php', {
         action: 'delete_history',
         mode: 'all'
       }, function(res) {
-        mikhmonAlert(res.ok ? 'success' : 'error', 'Hapus Semua Riwayat', res.message, function() {
+        mikhmonAlert(res.ok ? 'success' : 'error', <?= json_encode(rad_t('Hapus Semua Riwayat', 'Clear History')); ?>, res.message, function() {
           refreshLiveAccounting(true);
         });
       }, 'json');

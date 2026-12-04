@@ -92,11 +92,11 @@ if ($conn['ok']) {
         $st->execute(array($gname, $mtGroup, $rate, $valid, $expMode, $shared, $price, $sprice, $desc));
 
         $pdo->commit();
-        $msg = 'Profile RADIUS <b>' . htmlspecialchars($gname) . '</b> berhasil disimpan.';
+        $msg = rad_t('Profile RADIUS <b>' . htmlspecialchars($gname) . '</b> berhasil disimpan.', 'RADIUS Profile <b>' . htmlspecialchars($gname) . '</b> saved successfully.');
         $msgType = 'success';
       } catch (Exception $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        $msg = 'Gagal menyimpan profile: ' . htmlspecialchars($e->getMessage());
+        $msg = rad_t('Gagal menyimpan profile: ', 'Failed to save profile: ') . htmlspecialchars($e->getMessage());
         $msgType = 'error';
       }
     }
@@ -115,7 +115,7 @@ if ($conn['ok']) {
       exit;
     } catch (Exception $e) {
       if ($pdo->inTransaction()) $pdo->rollBack();
-      $msg = 'Gagal menghapus profile: ' . htmlspecialchars($e->getMessage());
+      $msg = rad_t('Gagal menghapus profile: ', 'Failed to delete profile: ') . htmlspecialchars($e->getMessage());
       $msgType = 'error';
     }
   }
@@ -133,9 +133,9 @@ if ($conn['ok']) {
         <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-500 flex items-center justify-center text-2xl">
           <i class="fa fa-database"></i>
         </div>
-        <h3 class="text-base font-bold text-slate-800 dark:text-white">Database FreeRADIUS Belum Terhubung</h3>
+        <h3 class="text-base font-bold text-slate-800 dark:text-white"><?= rad_t('Database FreeRADIUS Belum Terhubung', 'FreeRADIUS Database Not Connected'); ?></h3>
         <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto"><?= htmlspecialchars($conn['error']); ?></p>
-        <a href="./?radius=setup&session=<?= $session; ?>" class="btn bg-primary px-4 py-2"><i class="fa fa-cog"></i> Buka RADIUS Setup</a>
+        <a href="./?radius=setup&session=<?= $session; ?>" class="btn bg-primary px-4 py-2"><i class="fa fa-cog"></i> <?= rad_t('Buka RADIUS Setup', 'Open RADIUS Setup'); ?></a>
       </div>
     </div>
   <?php } else { ?>
@@ -148,34 +148,34 @@ if ($conn['ok']) {
     <!-- Profile List (Full Width Clean Table) -->
     <div class="card mb-0">
       <div class="card-header">
-        <h3><i class="fa fa-pie-chart"></i> Daftar RADIUS Profiles (<?= count($profiles); ?>)</h3>
+        <h3><i class="fa fa-pie-chart"></i> <?= rad_t('Daftar Profil RADIUS', 'RADIUS Profiles List'); ?> (<?= count($profiles); ?>)</h3>
         <button type="button" onclick="openProfileModal()" class="btn bg-primary">
-          <i class="fa fa-plus"></i> Tambah Profile
+          <i class="fa fa-plus"></i> <?= rad_t('Tambah Profil', 'Add Profile'); ?>
         </button>
       </div>
       <div class="card-body space-y-3">
         <div class="max-w-xs">
-          <input id="filterTable" type="text" class="form-control" placeholder="Search profile...">
+          <input id="filterTable" type="text" class="form-control" placeholder="<?= rad_t('Cari profil...', 'Search profile...'); ?>">
         </div>
         <div class="overflow box-bordered" style="max-height: 72vh;">
           <table id="dataTable" class="table table-bordered table-hover text-nowrap">
             <thead>
               <tr>
-                <th class="text-center w-20">Aksi</th>
-                <th>Profile</th>
+                <th class="text-center w-20"><?= rad_t('Aksi', 'Action'); ?></th>
+                <th><?= rad_t('Profil', 'Profile'); ?></th>
                 <th>MikroTik Group</th>
                 <th>Rate Limit</th>
                 <th>Validity</th>
-                <th class="text-center">Expired Mode</th>
+                <th class="text-center"><?= rad_t('Mode Expired', 'Expired Mode'); ?></th>
                 <th class="text-center">Shared</th>
-                <th class="text-right">Price</th>
-                <th class="text-right">Selling Price</th>
-                <th>Keterangan</th>
+                <th class="text-right"><?= rad_t('Harga', 'Price'); ?></th>
+                <th class="text-right"><?= rad_t('Harga Jual', 'Selling Price'); ?></th>
+                <th><?= rad_t('Keterangan', 'Description'); ?></th>
               </tr>
             </thead>
             <tbody>
               <?php if (count($profiles) === 0) { ?>
-                <tr><td colspan="10" class="text-center py-8 text-slate-400">Belum ada RADIUS profile. Klik <b>Tambah Profile</b> untuk membuat profile baru.</td></tr>
+                <tr><td colspan="10" class="text-center py-8 text-slate-400"><?= rad_t('Belum ada profil RADIUS. Klik <b>Tambah Profil</b> untuk membuat profil baru.', 'No RADIUS profiles yet. Click <b>Add Profile</b> to create a new profile.'); ?></td></tr>
               <?php } else {
                 foreach ($profiles as $p) {
                   $savedMtGroup = isset($p['mikrotik_group']) ? $p['mikrotik_group'] : '';
@@ -185,8 +185,8 @@ if ($conn['ok']) {
                     <td class="text-center space-x-2">
                       <i class="fa fa-edit text-primary pointer" title="Edit"
                          onclick='fillProfile(<?= json_encode($p); ?>)'></i>
-                      <i class="fa fa-trash text-danger pointer" title="Hapus"
-                         onclick="mikhmonConfirmDelete('Yakin ingin menghapus profile RADIUS <b><?= htmlspecialchars($p['groupname']); ?></b>?', function(){ window.location='./?radius=profiles&del_profile=<?= urlencode($p['groupname']); ?>&session=<?= $session; ?>'; })"></i>
+                      <i class="fa fa-trash text-danger pointer" title="<?= rad_t('Hapus', 'Delete'); ?>"
+                         onclick="mikhmonConfirmDelete('<?= rad_t('Yakin ingin menghapus profil RADIUS', 'Are you sure you want to delete RADIUS profile'); ?> <b><?= htmlspecialchars($p['groupname']); ?></b>?', function(){ window.location='./?radius=profiles&del_profile=<?= urlencode($p['groupname']); ?>&session=<?= $session; ?>'; })"></i>
                     </td>
                     <td class="font-semibold"><?= htmlspecialchars($p['groupname']); ?></td>
                     <td>
@@ -223,7 +223,7 @@ if ($conn['ok']) {
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
           <h3 id="profileModalTitle" class="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
-            <i class="fa fa-plus-square text-indigo-500"></i> Tambah RADIUS Profile
+            <i class="fa fa-plus-square text-indigo-500"></i> <?= rad_t('Tambah Profil RADIUS', 'Add RADIUS Profile'); ?>
           </h3>
           <button type="button" onclick="closeProfileModal()" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
             <i class="fa fa-times"></i>
@@ -231,13 +231,13 @@ if ($conn['ok']) {
         </div>
         <form method="post" action="" class="p-5 space-y-3.5 max-h-[80vh] overflow-y-auto">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Profile</label>
-            <input type="text" name="groupname" id="p_name" class="form-control" placeholder="Contoh: 2Jam-2M" required>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Nama Profil', 'Profile Name'); ?></label>
+            <input type="text" name="groupname" id="p_name" class="form-control" placeholder="<?= rad_t('Contoh: 2Jam-2M', 'Example: 2Hours-2M'); ?>" required>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Grup Profile MikroTik <span class="font-normal text-slate-400">(Parent Queue)</span></label>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Grup Profil MikroTik', 'MikroTik Profile Group'); ?> <span class="font-normal text-slate-400">(Parent Queue)</span></label>
             <select name="mikrotik_group" id="p_mtgroup" class="form-control">
-              <option value="">-- Tidak dipilih (Default) --</option>
+              <option value=""><?= rad_t('-- Tidak dipilih (Default) --', '-- Not selected (Default) --'); ?></option>
               <?php foreach ($mtUserProfiles as $mp) {
                 if (empty($mp['name'])) continue;
                 $mpName = $mp['name'];
@@ -248,7 +248,10 @@ if ($conn['ok']) {
               <?php } ?>
             </select>
             <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Mengirim atribut <code>Mikrotik-Group</code> ke Hotspot User Profile MikroTik agar user otomatis masuk ke Parent Queue.
+              <?= rad_t(
+                'Mengirim atribut <code>Mikrotik-Group</code> ke Hotspot User Profile MikroTik agar user otomatis masuk ke Parent Queue.',
+                'Sends <code>Mikrotik-Group</code> attribute to MikroTik Hotspot User Profile so users automatically inherit its Parent Queue.'
+              ); ?>
             </p>
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -257,18 +260,21 @@ if ($conn['ok']) {
               <input type="text" name="rate_limit" id="p_rate" class="form-control" placeholder="1M/2M">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Validity (Masa Aktif)</label>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Validity (Masa Aktif)', 'Validity'); ?></label>
               <input type="text" name="validity" id="p_valid" class="form-control" placeholder="2h / 1d / 7d">
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Expired Mode</label>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Mode Expired', 'Expired Mode'); ?></label>
             <select name="expire_mode" id="p_expmode" class="form-control">
-              <option value="rem">Remove (Hapus user otomatis saat masa aktif habis)</option>
-              <option value="none">None (Tidak dihapus otomatis)</option>
+              <option value="rem"><?= rad_t('Remove (Hapus user otomatis saat masa aktif habis)', 'Remove (Auto-delete user when validity expires)'); ?></option>
+              <option value="none"><?= rad_t('None (Tidak dihapus otomatis)', 'None (Do not auto-delete)'); ?></option>
             </select>
             <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Contoh: Validity <b>2h</b> + <b>Remove</b> -> user login jam 10:00 akan otomatis expired &amp; terhapus jam 12:00.
+              <?= rad_t(
+                'Contoh: Validity <b>2h</b> + <b>Remove</b> -> user login jam 10:00 akan otomatis expired &amp; terhapus jam 12:00.',
+                'Example: Validity <b>2h</b> + <b>Remove</b> -> user logging in at 10:00 will automatically expire &amp; be deleted at 12:00.'
+              ); ?>
             </p>
           </div>
           <div class="grid grid-cols-3 gap-3">
@@ -277,21 +283,21 @@ if ($conn['ok']) {
               <input type="number" name="shared_users" id="p_shared" class="form-control" value="1" min="1" required>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Price</label>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Harga', 'Price'); ?></label>
               <input type="number" name="price" id="p_price" class="form-control" value="0" min="0">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Selling Price</label>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Harga Jual', 'Selling Price'); ?></label>
               <input type="number" name="selling_price" id="p_sprice" class="form-control" value="0" min="0">
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Keterangan</label>
-            <input type="text" name="description" id="p_desc" class="form-control" placeholder="Opsional">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Keterangan', 'Description'); ?></label>
+            <input type="text" name="description" id="p_desc" class="form-control" placeholder="<?= rad_t('Opsional', 'Optional'); ?>">
           </div>
           <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button type="button" onclick="closeProfileModal()" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> Batal</button>
-            <button type="submit" name="save_profile" class="btn bg-primary px-4 py-2"><i class="fa fa-save"></i> Simpan Profile</button>
+            <button type="button" onclick="closeProfileModal()" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> <?= rad_t('Batal', 'Cancel'); ?></button>
+            <button type="submit" name="save_profile" class="btn bg-primary px-4 py-2"><i class="fa fa-save"></i> <?= rad_t('Simpan Profil', 'Save Profile'); ?></button>
           </div>
         </form>
       </div>
@@ -326,7 +332,7 @@ if ($conn['ok']) {
   }
 
   function openProfileModal() {
-    document.getElementById('profileModalTitle').innerHTML = '<i class="fa fa-plus-square text-indigo-500"></i> Tambah RADIUS Profile';
+    document.getElementById('profileModalTitle').innerHTML = '<i class="fa fa-plus-square text-indigo-500"></i> ' + <?= json_encode(rad_t('Tambah Profil RADIUS', 'Add RADIUS Profile')); ?>;
     document.getElementById('p_name').value = '';
     document.getElementById('p_mtgroup').value = '';
     document.getElementById('p_rate').value = '';
@@ -341,7 +347,7 @@ if ($conn['ok']) {
   }
 
   function fillProfile(p) {
-    document.getElementById('profileModalTitle').innerHTML = '<i class="fa fa-edit text-indigo-500"></i> Edit RADIUS Profile';
+    document.getElementById('profileModalTitle').innerHTML = '<i class="fa fa-edit text-indigo-500"></i> ' + <?= json_encode(rad_t('Edit Profil RADIUS', 'Edit RADIUS Profile')); ?>;
     document.getElementById('p_name').value = p.groupname || '';
     var mtSel = document.getElementById('p_mtgroup');
     var mtVal = p.mikrotik_group || '';

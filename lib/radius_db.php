@@ -2,6 +2,7 @@
 /*
  * MIKHMON V3 — FreeRADIUS PDO Database Helper (Local Ubuntu & Remote MySQL/MariaDB)
  */
+include_once(__DIR__ . '/radius_lang.php');
 
 if (!function_exists('radius_config_path')) {
   function radius_config_path()
@@ -66,12 +67,12 @@ if (!function_exists('radius_config_path')) {
   function radius_connect($overrideCfg = null)
   {
     if (!extension_loaded('pdo_mysql')) {
-      return array('ok' => false, 'error' => 'Ekstensi PHP pdo_mysql belum aktif.');
+      return array('ok' => false, 'error' => rad_t('Ekstensi PHP pdo_mysql belum aktif.', 'PHP pdo_mysql extension is not enabled.'));
     }
 
     $cfg = is_array($overrideCfg) ? array_merge(radius_default_config(), $overrideCfg) : radius_load_config();
     if (empty($cfg['db_host']) || empty($cfg['db_name']) || empty($cfg['db_user'])) {
-      return array('ok' => false, 'error' => 'Konfigurasi database RADIUS belum diisi.');
+      return array('ok' => false, 'error' => rad_t('Konfigurasi database RADIUS belum diisi.', 'RADIUS database configuration is not set yet.'));
     }
 
     try {

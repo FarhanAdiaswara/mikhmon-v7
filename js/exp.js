@@ -69,15 +69,19 @@ function mikhmonAlert(type, title, msg, callback, confirmLabel) {
     modal.classList.add('flex');
 
     if (type === 'confirm' || type === 'danger') {
+        var isId = (window.MIKHMON_LANG === 'id');
         var btnNo = document.createElement('button');
         btnNo.type = 'button';
-        btnNo.innerHTML = '<i class="fa fa-times"></i> Batal';
+        btnNo.innerHTML = '<i class="fa fa-times"></i> ' + (isId ? 'Batal' : 'Cancel');
         btnNo.className = 'btn bg-secondary px-5 py-2';
         btnNo.onclick = function() { mikhmonModalClose(); if (callback) callback(false); };
 
         var btnYes = document.createElement('button');
         btnYes.type = 'button';
-        var label = confirmLabel || (type === 'danger' ? '<i class="fa fa-trash"></i> Hapus' : '<i class="fa fa-check"></i> Ya');
+        var defaultYes = (type === 'danger')
+            ? ('<i class="fa fa-trash"></i> ' + (isId ? 'Hapus' : 'Delete'))
+            : ('<i class="fa fa-check"></i> ' + (isId ? 'Ya' : 'Yes'));
+        var label = confirmLabel || defaultYes;
         btnYes.innerHTML = label;
         btnYes.className = style.btnClass;
         btnYes.onclick = function() { mikhmonModalClose(); if (callback) callback(true); };
@@ -103,33 +107,46 @@ function mikhmonModalClose() {
 }
 
 function mikhmonConfirmDelete(msg, onConfirm) {
-    mikhmonAlert('danger', 'Konfirmasi Hapus', msg, function(ok) {
+    var isId = (window.MIKHMON_LANG === 'id');
+    mikhmonAlert('danger', isId ? 'Konfirmasi Hapus' : 'Delete Confirmation', msg, function(ok) {
         if (ok && typeof onConfirm === 'function') onConfirm();
     });
 }
 
 function setExpireMonitor(sessionName) {
-    mikhmonAlert('confirm', 'Set Expire Monitor', 'Aktifkan Scheduler Expire Monitor (ROS 6 & ROS 7) untuk semua profil?', function(ok) {
-        if (!ok) return;
+    var isId = (window.MIKHMON_LANG === 'id');
+    mikhmonAlert(
+        'confirm',
+        'Set Expire Monitor',
+        isId
+            ? 'Aktifkan Scheduler Expire Monitor (ROS 6 & ROS 7) untuk semua profil?'
+            : 'Enable Expire Monitor Scheduler (ROS 6 & ROS 7) for all profiles?',
+        function(ok) {
+            if (!ok) return;
 
-        $.ajax({
-            url: "./hotspot/proses_scheduler.php",
-            type: "POST",
-            data: { action: "setup_scheduler", session: sessionName },
-            success: function(response) {
-                mikhmonAlert('success', 'Berhasil', response, function() {
-                    location.reload();
-                });
-            },
-            error: function(xhr, status, error) {
-                mikhmonAlert('error', 'Gagal', 'Error ' + xhr.status + ': ' + error);
-            }
-        });
-    });
+            $.ajax({
+                url: "./hotspot/proses_scheduler.php",
+                type: "POST",
+                data: { action: "setup_scheduler", session: sessionName },
+                success: function(response) {
+                    mikhmonAlert('success', isId ? 'Berhasil' : 'Success', response, function() {
+                        location.reload();
+                    });
+                },
+                error: function(xhr, status, error) {
+                    mikhmonAlert('error', isId ? 'Gagal' : 'Error', 'Error ' + xhr.status + ': ' + error);
+                }
+            });
+        }
+    );
 }
 
 function confirmDeleteProfile(pid, pname, session) {
-    mikhmonConfirmDelete('Yakin ingin menghapus profile <b>' + pname + '</b>?', function() {
+    var isId = (window.MIKHMON_LANG === 'id');
+    var msg = isId
+        ? ('Yakin ingin menghapus profile <b>' + pname + '</b>?')
+        : ('Are you sure you want to delete profile <b>' + pname + '</b>?');
+    mikhmonConfirmDelete(msg, function() {
         loadpage('./?remove-user-profile=' + pid + '&pname=' + pname + '&session=' + session);
     });
 }

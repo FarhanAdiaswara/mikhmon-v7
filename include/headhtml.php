@@ -46,7 +46,8 @@ $htmlThemeClass = ($theme === 'dark') ? 'dark' : '';
 	<script src="js/jquery.min.js"></script>
 	<!-- pace -->
 	<script src="js/pace.min.js"></script>
-	<script src="./js/exp.js?v=20261203b"></script>
+	<script>window.MIKHMON_LANG = <?= json_encode(isset($langid) ? $langid : 'en'); ?>;</script>
+	<script src="./js/exp.js?v=20261204"></script>
 </head>
 
 <body>

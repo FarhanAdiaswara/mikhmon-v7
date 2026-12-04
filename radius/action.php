@@ -9,7 +9,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 if (!isset($_SESSION["mikhmon"])) {
   http_response_code(401);
-  echo json_encode(array('ok' => false, 'message' => 'Unauthorized: silakan login ke MIKHMON terlebih dahulu.'));
+  echo json_encode(array('ok' => false, 'message' => 'Unauthorized'));
   exit;
 }
 
@@ -25,13 +25,19 @@ function json_out($ok, $message, $extra = array())
 
 if ($action === 'install_radius') {
   if (!radius_is_linux()) {
-    json_out(false, 'Auto-installer 1-klik hanya bisa dijalankan di server Linux Ubuntu. Di Windows/Laragon, install FreeRADIUS di server Ubuntu lalu koneksikan database remote di form Koneksi Database.');
+    json_out(false, rad_t(
+      'Auto-installer 1-klik hanya bisa dijalankan di server Linux Ubuntu. Di Windows/Laragon, install FreeRADIUS di server Ubuntu lalu koneksikan database remote di form Koneksi Database.',
+      '1-click auto-installer only runs on Ubuntu Linux server. On Windows/Laragon, install FreeRADIUS on Ubuntu and connect remotely via the Database Connection form.'
+    ));
   }
 
   $svc = radius_check_service();
   if (!$svc['sudo_ready']) {
     $appDir = dirname(__DIR__);
-    json_out(false, 'Akses sudo terbatas belum dipasang untuk user web server. Jalankan sekali di terminal Ubuntu: sudo bash ' . $appDir . '/scripts/setup-sudoers.sh');
+    json_out(false, rad_t(
+      'Akses sudo terbatas belum dipasang untuk user web server. Jalankan sekali di terminal Ubuntu: sudo bash ' . $appDir . '/scripts/setup-sudoers.sh',
+      'Scoped sudo permission is not configured yet for the web server user. Run once in Ubuntu terminal: sudo bash ' . $appDir . '/scripts/setup-sudoers.sh'
+    ));
   }
 
   $dbName = preg_replace('/[^a-zA-Z0-9_]/', '', isset($_POST['db_name']) ? $_POST['db_name'] : 'radius');
@@ -41,12 +47,12 @@ if ($action === 'install_radius') {
   $remote = (!empty($_POST['allow_remote_db']) && $_POST['allow_remote_db'] === '1') ? '1' : '0';
 
   if ($dbName === '' || $dbUser === '' || strlen($dbPass) < 4) {
-    json_out(false, 'Nama database, user database, dan password (minimal 4 karakter) wajib diisi.');
+    json_out(false, rad_t('Nama database, user database, dan password (minimal 4 karakter) wajib diisi.', 'Database name, database user, and password (minimum 4 characters) are required.'));
   }
 
   $scriptPath = dirname(__DIR__) . '/scripts/install-radius.sh';
   if (!file_exists($scriptPath)) {
-    json_out(false, 'Script installer tidak ditemukan: ' . $scriptPath);
+    json_out(false, rad_t('Script installer tidak ditemukan: ', 'Installer script not found: ') . $scriptPath);
   }
 
   @set_time_limit(300);
@@ -64,28 +70,28 @@ if ($action === 'install_radius') {
   $logText = implode("\n", $output);
 
   if ($exitCode === 0) {
-    json_out(true, 'FreeRADIUS & MariaDB berhasil diinstall dan aktif!', array('output' => $logText));
+    json_out(true, rad_t('FreeRADIUS & MariaDB berhasil diinstall dan aktif!', 'FreeRADIUS & MariaDB installed and running!'), array('output' => $logText));
   } else {
-    json_out(false, 'Instalasi gagal (exit code ' . $exitCode . '). Lihat log output untuk detail.', array('output' => $logText));
+    json_out(false, rad_t('Instalasi gagal (exit code ' . $exitCode . '). Lihat log output untuk detail.', 'Installation failed (exit code ' . $exitCode . '). Check log output for details.'), array('output' => $logText));
   }
 }
 
 if ($action === 'service') {
   if (!radius_is_linux()) {
-    json_out(false, 'Kontrol service FreeRADIUS hanya tersedia saat MIKHMON berjalan di Linux Ubuntu.');
+    json_out(false, rad_t('Kontrol service FreeRADIUS hanya tersedia saat MIKHMON berjalan di Linux Ubuntu.', 'FreeRADIUS service control is only available when MIKHMON runs on Ubuntu Linux.'));
   }
   $op = isset($_POST['op']) ? trim($_POST['op']) : '';
   if (!in_array($op, array('start', 'stop', 'restart'), true)) {
-    json_out(false, 'Operasi service tidak valid.');
+    json_out(false, rad_t('Operasi service tidak valid.', 'Invalid service operation.'));
   }
 
   $out = array();
   $code = 1;
   @exec('sudo -n systemctl ' . $op . ' freeradius 2>&1', $out, $code);
   if ($code === 0) {
-    json_out(true, 'Service FreeRADIUS berhasil di-' . $op . '.', array('output' => implode("\n", $out)));
+    json_out(true, rad_t('Service FreeRADIUS berhasil di-' . $op . '.', 'FreeRADIUS service ' . $op . ' succeeded.'), array('output' => implode("\n", $out)));
   } else {
-    json_out(false, 'Gagal menjalankan systemctl ' . $op . ' freeradius. Pastikan setup-sudoers.sh sudah dijalankan.', array('output' => implode("\n", $out)));
+    json_out(false, rad_t('Gagal menjalankan systemctl ' . $op . ' freeradius. Pastikan setup-sudoers.sh sudah dijalankan.', 'Failed to run systemctl ' . $op . ' freeradius. Make sure setup-sudoers.sh has been executed.'), array('output' => implode("\n", $out)));
   }
 }
 
@@ -104,7 +110,7 @@ if ($action === 'test_db' || $action === 'save_config') {
 
   $conn = radius_connect($cfg);
   if (!$conn['ok']) {
-    json_out(false, 'Koneksi database gagal: ' . $conn['error']);
+    json_out(false, rad_t('Koneksi database gagal: ', 'Database connection failed: ') . $conn['error']);
   }
 
   try {
@@ -112,20 +118,20 @@ if ($action === 'test_db' || $action === 'save_config') {
     radius_ensure_meta_table($pdo);
     $tables = $pdo->query("SHOW TABLES LIKE 'radcheck'")->fetchAll();
     if (count($tables) === 0) {
-      json_out(false, 'Terhubung ke database, tetapi tabel FreeRADIUS (radcheck) belum ditemukan. Pastikan schema.sql sudah diimport.');
+      json_out(false, rad_t('Terhubung ke database, tetapi tabel FreeRADIUS (radcheck) belum ditemukan. Pastikan schema.sql sudah diimport.', 'Connected to database, but FreeRADIUS table (radcheck) was not found. Make sure schema.sql is imported.'));
     }
   } catch (Exception $e) {
-    json_out(false, 'Koneksi berhasil, namun gagal verifikasi tabel: ' . $e->getMessage());
+    json_out(false, rad_t('Koneksi berhasil, namun gagal verifikasi tabel: ', 'Connected, but table verification failed: ') . $e->getMessage());
   }
 
   if ($action === 'save_config') {
     if (!radius_save_config($cfg)) {
-      json_out(false, 'Database OK, tetapi gagal menulis file include/radius_config.php (cek permission folder include/).');
+      json_out(false, rad_t('Database OK, tetapi gagal menulis file include/radius_config.php (cek permission folder include/).', 'Database OK, but failed to write include/radius_config.php (check include/ folder permissions).'));
     }
-    json_out(true, 'Konfigurasi RADIUS disimpan dan koneksi database berhasil!');
+    json_out(true, rad_t('Konfigurasi RADIUS disimpan dan koneksi database berhasil!', 'RADIUS configuration saved and database connected!'));
   }
 
-  json_out(true, 'Koneksi ke database FreeRADIUS (' . $cfg['db_host'] . '/' . $cfg['db_name'] . ') berhasil dan tabel siap!');
+  json_out(true, rad_t('Koneksi ke database FreeRADIUS (' . $cfg['db_host'] . '/' . $cfg['db_name'] . ') berhasil dan tabel siap!', 'Connected to FreeRADIUS database (' . $cfg['db_host'] . '/' . $cfg['db_name'] . ') and tables are ready!'));
 }
 
 if ($action === 'sync_mikrotik') {
@@ -136,14 +142,14 @@ if ($action === 'sync_mikrotik') {
   $coaPort = isset($_POST['coa_port']) ? (int)$_POST['coa_port'] : 3799;
 
   if ($session === '' || $radiusIp === '' || $secret === '') {
-    json_out(false, 'Session MikroTik, IP Server RADIUS, dan Shared Secret wajib diisi.');
+    json_out(false, rad_t('Session MikroTik, IP Server RADIUS, dan Shared Secret wajib diisi.', 'MikroTik session, RADIUS Server IP, and Shared Secret are required.'));
   }
 
   include('../include/config.php');
   include_once('../lib/routeros_api.class.php');
 
   if (!isset($data[$session])) {
-    json_out(false, 'Session MikroTik tidak ditemukan di config.php.');
+    json_out(false, rad_t('Session MikroTik tidak ditemukan di config.php.', 'MikroTik session not found in config.php.'));
   }
 
   $iphost     = explode('!', $data[$session][1])[1];
@@ -153,7 +159,7 @@ if ($action === 'sync_mikrotik') {
   $API = new RouterosAPI();
   $API->debug = false;
   if (!$API->connect($iphost, $userhost, decrypt($passwdhost))) {
-    json_out(false, 'Gagal terhubung ke MikroTik API (' . $iphost . ').');
+    json_out(false, rad_t('Gagal terhubung ke MikroTik API (', 'Failed to connect to MikroTik API (') . $iphost . ').');
   }
 
   // 1. Add or update /radius entry
@@ -218,13 +224,13 @@ if ($action === 'sync_mikrotik') {
       if (radius_is_linux()) {
         @exec('sudo -n systemctl restart freeradius 2>/dev/null');
       }
-      $nasNote = ' & NAS (' . $routerIpClean . ') terdaftar di FreeRADIUS.';
+      $nasNote = rad_t(' & NAS (' . $routerIpClean . ') terdaftar di FreeRADIUS.', ' & NAS (' . $routerIpClean . ') registered in FreeRADIUS.');
     } catch (Exception $e) {
-      $nasNote = ' (catatan NAS: ' . $e->getMessage() . ')';
+      $nasNote = ' (' . rad_t('catatan NAS', 'NAS note') . ': ' . $e->getMessage() . ')';
     }
   }
 
-  json_out(true, 'RADIUS MikroTik berhasil disinkronkan (IP: ' . $radiusIp . ', CoA: ' . $coaPort . ')' . $nasNote);
+  json_out(true, rad_t('RADIUS MikroTik berhasil disinkronkan (IP: ' . $radiusIp . ', CoA: ' . $coaPort . ')', 'MikroTik RADIUS synced successfully (IP: ' . $radiusIp . ', CoA: ' . $coaPort . ')') . $nasNote);
 }
 
 if ($action === 'coa_disconnect') {
@@ -305,9 +311,9 @@ if ($action === 'coa_disconnect') {
   }
 
   if ($coaSent) {
-    json_out(true, 'User ' . $username . ' berhasil diputus. ' . implode('; ', $details));
+    json_out(true, rad_t('User ' . $username . ' berhasil diputus. ', 'User ' . $username . ' disconnected. ') . implode('; ', $details));
   } else {
-    json_out(true, 'Sesi ' . $username . ' ditandai selesai di accounting (tidak ditemukan sesi aktif di router).');
+    json_out(true, rad_t('Sesi ' . $username . ' ditandai selesai di accounting (tidak ditemukan sesi aktif di router).', 'Session ' . $username . ' marked closed in accounting (no active session found on router).'));
   }
 }
 
@@ -391,19 +397,22 @@ if ($action === 'delete_history') {
       $st = $pdo->prepare('DELETE FROM radacct WHERE radacctid = ? AND acctstoptime IS NOT NULL');
       $st->execute(array($radacctId));
       if ($st->rowCount() > 0) {
-        json_out(true, 'Riwayat sesi berhasil dihapus.');
+        json_out(true, rad_t('Riwayat sesi berhasil dihapus.', 'Session history deleted.'));
       }
-      json_out(false, 'Riwayat tidak ditemukan atau sesi masih aktif (Online).');
+      json_out(false, rad_t('Riwayat tidak ditemukan atau sesi masih aktif (Online).', 'History not found or session is still Online.'));
     } elseif ($mode === 'all') {
       $st = $pdo->prepare('DELETE FROM radacct WHERE acctstoptime IS NOT NULL');
       $st->execute();
       $deleted = $st->rowCount();
-      json_out(true, 'Berhasil menghapus ' . $deleted . ' riwayat sesi selesai (sesi Online tetap dipertahankan).');
+      json_out(true, rad_t(
+        'Berhasil menghapus ' . $deleted . ' riwayat sesi selesai (sesi Online tetap dipertahankan).',
+        'Deleted ' . $deleted . ' finished session history records (Online sessions preserved).'
+      ));
     }
-    json_out(false, 'Parameter hapus riwayat tidak valid.');
+    json_out(false, rad_t('Parameter hapus riwayat tidak valid.', 'Invalid delete history parameters.'));
   } catch (Exception $e) {
-    json_out(false, 'Gagal menghapus riwayat: ' . $e->getMessage());
+    json_out(false, rad_t('Gagal menghapus riwayat: ', 'Failed to delete history: ') . $e->getMessage());
   }
 }
 
-json_out(false, 'Aksi tidak dikenal.');
+json_out(false, rad_t('Aksi tidak dikenal.', 'Unknown action.'));
