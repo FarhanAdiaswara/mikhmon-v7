@@ -32,6 +32,9 @@ if ($action === 'install_radius') {
   }
 
   $svc = radius_check_service();
+  if ($svc['installed']) {
+    json_out(false, rad_t('FreeRADIUS sudah terinstall di server ini.', 'FreeRADIUS is already installed on this server.'));
+  }
   if (!$svc['sudo_ready']) {
     $appDir = dirname(__DIR__);
     json_out(false, rad_t(

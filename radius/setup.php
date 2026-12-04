@@ -91,12 +91,12 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
 
   <!-- Main Grid -->
   <div class="grid grid-cols-12 gap-4 items-start">
-    <!-- Left: 1-Click Ubuntu Installer + Service Controls -->
+    <!-- Left: FreeRADIUS Service Status (if installed) OR 1-Click Ubuntu Installer -->
     <div class="col-span-12 lg:col-span-6 space-y-4">
-      <div class="card mb-0">
-        <div class="card-header">
-          <h3><i class="fa fa-download"></i> <?= rad_t('1-Klik Install FreeRADIUS (Ubuntu Server)', '1-Click FreeRADIUS Installer (Ubuntu Server)'); ?></h3>
-          <?php if ($svc['is_linux'] && $svc['installed']) { ?>
+      <?php if ($svc['is_linux'] && $svc['installed']) { ?>
+        <div class="card mb-0">
+          <div class="card-header">
+            <h3><i class="fa fa-shield"></i> <?= rad_t('Status & Kontrol Service FreeRADIUS', 'FreeRADIUS Service Status & Controls'); ?></h3>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="radiusService('restart')" class="btn bg-primary"><i class="fa fa-refresh"></i> Restart</button>
               <?php if ($svc['active']) { ?>
@@ -105,82 +105,156 @@ $appDir = $svc['is_linux'] ? dirname(__DIR__) : '/var/www/mikhmon-v7';
                 <button type="button" onclick="radiusService('start')" class="btn bg-success"><i class="fa fa-play"></i> Start</button>
               <?php } ?>
             </div>
-          <?php } ?>
-        </div>
-        <div class="card-body space-y-4">
-          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            <?= rad_t(
-              'Otomatis menginstall <b>FreeRADIUS 3</b>, <b>MariaDB</b>, modul <code>freeradius-mysql</code>, <code>radclient</code> (CoA), mengimport schema database, mengaktifkan modul SQL, dan membuka port UDP <code>1812/1813/3799</code> pada Ubuntu 20.04 / 22.04 / 24.04.',
-              'Automatically installs <b>FreeRADIUS 3</b>, <b>MariaDB</b>, <code>freeradius-mysql</code>, <code>radclient</code> (CoA), imports database schema, enables SQL module, and opens UDP ports <code>1812/1813/3799</code> on Ubuntu 20.04 / 22.04 / 24.04.'
-            ); ?>
-          </p>
-
-          <form id="formInstallRadius" class="space-y-3" onsubmit="return runInstallRadius(event)">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Nama Database', 'Database Name'); ?></label>
-                <input type="text" name="db_name" class="form-control" value="<?= htmlspecialchars($cfg['db_name']); ?>" required>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('User Database', 'Database User'); ?></label>
-                <input type="text" name="db_user" class="form-control" value="<?= htmlspecialchars($cfg['db_user']); ?>" required>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Password Database', 'Database Password'); ?></label>
-                <input type="text" name="db_pass" class="form-control" value="<?= htmlspecialchars($cfg['db_pass'] ?: 'MikhmonRad2026!'); ?>" required>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Default Secret RADIUS', 'Default RADIUS Secret'); ?></label>
-                <input type="text" name="secret" class="form-control" value="<?= htmlspecialchars($cfg['default_secret']); ?>" required>
-              </div>
-            </div>
-
-            <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-              <input type="checkbox" name="allow_remote_db" value="1" class="rounded border-slate-400">
-              <span><?= rad_t('Izinkan akses Remote MySQL (port 3306) agar bisa dikelola dari Mikhmon di PC/server lain', 'Allow Remote MySQL access (port 3306) so it can be managed from Mikhmon on another PC/server'); ?></span>
-            </label>
-
-            <div class="flex flex-wrap items-center gap-2 pt-1">
-              <button type="submit" id="btnInstallRadius" class="btn bg-primary px-4 py-2" <?= !$svc['is_linux'] ? 'title="' . rad_t('Jalankan di server Ubuntu', 'Run on Ubuntu server') . '"' : ''; ?>>
-                <i class="fa fa-bolt"></i> <?= rad_t('Install FreeRADIUS Sekarang', 'Install FreeRADIUS Now'); ?>
-              </button>
-              <span id="installSpinner" class="hidden text-xs text-indigo-500 font-medium">
-                <i class="fa fa-circle-o-notch fa-spin mr-1"></i> <?= rad_t('Sedang menginstall (1-3 menit)...', 'Installing (1-3 minutes)...'); ?>
-              </span>
-            </div>
-          </form>
-
-          <!-- Terminal Output Box -->
-          <div id="installLogWrap" class="hidden">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1"><?= rad_t('Log Instalasi', 'Installation Log'); ?></div>
-            <pre id="installLog" class="w-full max-h-60 overflow-auto rounded-xl p-3 bg-slate-950 text-emerald-400 border border-slate-800 font-mono text-[11px] leading-relaxed whitespace-pre-wrap"></pre>
           </div>
-
-          <!-- CLI Setup Instructions (Ubuntu) -->
-          <div class="rounded-xl p-4 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5">
-            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-              <i class="fa fa-terminal text-indigo-500 dark:text-indigo-400"></i> <?= rad_t('Perintah Persiapan di Ubuntu Server', 'Ubuntu Server Preparation Commands'); ?>
+          <div class="card-body space-y-4">
+            <div class="rounded-xl p-4 border <?= $svc['active'] ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70' : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70'; ?>">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-lg <?= $svc['active'] ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'; ?>">
+                  <i class="fa <?= $svc['active'] ? 'fa-check-circle' : 'fa-exclamation-triangle'; ?>"></i>
+                </div>
+                <div>
+                  <div class="text-sm font-bold <?= $svc['active'] ? 'text-emerald-800 dark:text-emerald-200' : 'text-amber-800 dark:text-amber-200'; ?>">
+                    <?= $svc['active']
+                      ? rad_t('FreeRADIUS Sudah Terinstall & Aktif', 'FreeRADIUS Installed & Running')
+                      : rad_t('FreeRADIUS Terinstall (Sedang Berhenti)', 'FreeRADIUS Installed (Stopped)'); ?>
+                  </div>
+                  <div class="text-xs <?= $svc['active'] ? 'text-emerald-700/80 dark:text-emerald-300/80' : 'text-amber-700/80 dark:text-amber-300/80'; ?>">
+                    <?= rad_t('Instalasi selesai — gunakan tombol Restart / Start / Stop di atas untuk mengelola service.', 'Installation complete — use Restart / Start / Stop buttons above to manage the service.'); ?>
+                  </div>
+                </div>
+              </div>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-300">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="rounded-xl p-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold"><?= rad_t('Port Aktif', 'Active Ports'); ?></div>
+                <div class="font-mono font-semibold text-slate-800 dark:text-slate-100 mt-1">UDP 1812 / 1813 / <?= (int)$cfg['coa_port']; ?></div>
+              </div>
+              <div class="rounded-xl p-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold"><?= rad_t('Cron Auto-Remove (1m)', 'Auto-Remove Cron (1m)'); ?></div>
+                <div class="font-semibold mt-1 <?= !empty($svc['expire_cron']) ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'; ?>">
+                  <?= !empty($svc['expire_cron']) ? rad_t('Aktif (Tiap 1 Menit)', 'Active (Every 1 Minute)') : rad_t('Belum Aktif', 'Not Active'); ?>
+                </div>
+              </div>
+            </div>
+
+            <?php if (empty($svc['expire_cron'])) { ?>
+              <div class="rounded-xl p-4 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
+                <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <i class="fa fa-clock-o text-amber-500"></i> <?= rad_t('Aktifkan Cron Auto-Remove & Sync Timezone', 'Enable Auto-Remove Cron & Timezone Sync'); ?>
+                </div>
+                <div class="flex items-center gap-2">
+                  <code id="cmdExpireCron" class="flex-1 min-w-0 whitespace-nowrap px-3 py-2 rounded-lg bg-slate-950 text-amber-300 border border-slate-700/80 font-mono text-xs overflow-x-auto">sudo bash <?= htmlspecialchars(str_replace('\\', '/', $appDir)); ?>/scripts/setup-expire-cron.sh</code>
+                  <button type="button" onclick="copyText('cmdExpireCron')" class="btn bg-secondary shrink-0 py-2" title="Copy"><i class="fa fa-copy"></i></button>
+                </div>
+              </div>
+            <?php } ?>
+          </div>
+        </div>
+      <?php } elseif (!$svc['is_linux'] && $dbOk) { ?>
+        <div class="card mb-0">
+          <div class="card-header">
+            <h3><i class="fa fa-shield"></i> <?= rad_t('Server FreeRADIUS Remote', 'Remote FreeRADIUS Server'); ?></h3>
+          </div>
+          <div class="card-body space-y-3">
+            <div class="rounded-xl p-4 border bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg">
+                  <i class="fa fa-check-circle"></i>
+                </div>
+                <div>
+                  <div class="text-sm font-bold text-emerald-800 dark:text-emerald-200"><?= rad_t('Terhubung ke Server FreeRADIUS Remote', 'Connected to Remote FreeRADIUS Server'); ?></div>
+                  <div class="text-xs text-emerald-700/80 dark:text-emerald-300/80">
+                    <?= htmlspecialchars($cfg['db_host'] . ':' . $cfg['db_port'] . ' / ' . $cfg['db_name']); ?>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              <?= rad_t('Database FreeRADIUS sudah terhubung. Anda dapat langsung mengelola NAS, Profil, Pengguna, dan Accounting dari menu RADIUS.', 'FreeRADIUS database is connected. You can directly manage NAS, Profiles, Users, and Accounting from the RADIUS menu.'); ?>
+            </p>
+          </div>
+        </div>
+      <?php } else { ?>
+        <div class="card mb-0">
+          <div class="card-header">
+            <h3><i class="fa fa-download"></i> <?= rad_t('1-Klik Install FreeRADIUS (Ubuntu Server)', '1-Click FreeRADIUS Installer (Ubuntu Server)'); ?></h3>
+          </div>
+          <div class="card-body space-y-4">
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               <?= rad_t(
-                'Agar tombol <b>Install FreeRADIUS Sekarang</b> bisa jalan langsung dari web, jalankan sekali di SSH Ubuntu:',
-                'To enable the <b>Install FreeRADIUS Now</b> button from Web UI, run once in Ubuntu SSH:'
+                'Otomatis menginstall <b>FreeRADIUS 3</b>, <b>MariaDB</b>, modul <code>freeradius-mysql</code>, <code>radclient</code> (CoA), mengimport schema database, mengaktifkan modul SQL, dan membuka port UDP <code>1812/1813/3799</code> pada Ubuntu 20.04 / 22.04 / 24.04.',
+                'Automatically installs <b>FreeRADIUS 3</b>, <b>MariaDB</b>, <code>freeradius-mysql</code>, <code>radclient</code> (CoA), imports database schema, enables SQL module, and opens UDP ports <code>1812/1813/3799</code> on Ubuntu 20.04 / 22.04 / 24.04.'
               ); ?>
             </p>
-            <div class="flex items-center gap-2">
-              <code id="cmdSudoers" class="flex-1 min-w-0 whitespace-nowrap px-3 py-2 rounded-lg bg-slate-950 text-sky-400 border border-slate-700/80 font-mono text-xs overflow-x-auto">sudo bash <?= htmlspecialchars(str_replace('\\', '/', $appDir)); ?>/scripts/setup-sudoers.sh</code>
-              <button type="button" onclick="copyText('cmdSudoers')" class="btn bg-secondary shrink-0 py-2" title="Copy"><i class="fa fa-copy"></i></button>
+
+            <form id="formInstallRadius" class="space-y-3" onsubmit="return runInstallRadius(event)">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Nama Database', 'Database Name'); ?></label>
+                  <input type="text" name="db_name" class="form-control" value="<?= htmlspecialchars($cfg['db_name']); ?>" required>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('User Database', 'Database User'); ?></label>
+                  <input type="text" name="db_user" class="form-control" value="<?= htmlspecialchars($cfg['db_user']); ?>" required>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Password Database', 'Database Password'); ?></label>
+                  <input type="text" name="db_pass" class="form-control" value="<?= htmlspecialchars($cfg['db_pass'] ?: 'MikhmonRad2026!'); ?>" required>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1"><?= rad_t('Default Secret RADIUS', 'Default RADIUS Secret'); ?></label>
+                  <input type="text" name="secret" class="form-control" value="<?= htmlspecialchars($cfg['default_secret']); ?>" required>
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                <input type="checkbox" name="allow_remote_db" value="1" class="rounded border-slate-400">
+                <span><?= rad_t('Izinkan akses Remote MySQL (port 3306) agar bisa dikelola dari Mikhmon di PC/server lain', 'Allow Remote MySQL access (port 3306) so it can be managed from Mikhmon on another PC/server'); ?></span>
+              </label>
+
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button type="submit" id="btnInstallRadius" class="btn bg-primary px-4 py-2" <?= !$svc['is_linux'] ? 'title="' . rad_t('Jalankan di server Ubuntu', 'Run on Ubuntu server') . '"' : ''; ?>>
+                  <i class="fa fa-bolt"></i> <?= rad_t('Install FreeRADIUS Sekarang', 'Install FreeRADIUS Now'); ?>
+                </button>
+                <span id="installSpinner" class="hidden text-xs text-indigo-500 font-medium">
+                  <i class="fa fa-circle-o-notch fa-spin mr-1"></i> <?= rad_t('Sedang menginstall (1-3 menit)...', 'Installing (1-3 minutes)...'); ?>
+                </span>
+              </div>
+            </form>
+
+            <!-- Terminal Output Box -->
+            <div id="installLogWrap" class="hidden">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1"><?= rad_t('Log Instalasi', 'Installation Log'); ?></div>
+              <pre id="installLog" class="w-full max-h-60 overflow-auto rounded-xl p-3 bg-slate-950 text-emerald-400 border border-slate-800 font-mono text-[11px] leading-relaxed whitespace-pre-wrap"></pre>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-300 pt-1">
-              <?= rad_t('Atau install langsung lewat terminal Ubuntu tanpa web:', 'Or install directly via Ubuntu terminal without web:'); ?>
-            </p>
-            <div class="flex items-center gap-2">
-              <code id="cmdInstall" class="flex-1 min-w-0 whitespace-nowrap px-3 py-2 rounded-lg bg-slate-950 text-emerald-400 border border-slate-700/80 font-mono text-xs overflow-x-auto">sudo bash scripts/install-radius.sh --db-pass=MikhmonRad2026! --secret=<?= htmlspecialchars($cfg['default_secret']); ?> --allow-remote-db=1</code>
-              <button type="button" onclick="copyText('cmdInstall')" class="btn bg-secondary shrink-0 py-2" title="Copy"><i class="fa fa-copy"></i></button>
+
+            <!-- CLI Setup Instructions (Ubuntu) -->
+            <div class="rounded-xl p-4 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                <i class="fa fa-terminal text-indigo-500 dark:text-indigo-400"></i> <?= rad_t('Perintah Persiapan di Ubuntu Server', 'Ubuntu Server Preparation Commands'); ?>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-300">
+                <?= rad_t(
+                  'Agar tombol <b>Install FreeRADIUS Sekarang</b> bisa jalan langsung dari web, jalankan sekali di SSH Ubuntu:',
+                  'To enable the <b>Install FreeRADIUS Now</b> button from Web UI, run once in Ubuntu SSH:'
+                ); ?>
+              </p>
+              <div class="flex items-center gap-2">
+                <code id="cmdSudoers" class="flex-1 min-w-0 whitespace-nowrap px-3 py-2 rounded-lg bg-slate-950 text-sky-400 border border-slate-700/80 font-mono text-xs overflow-x-auto">sudo bash <?= htmlspecialchars(str_replace('\\', '/', $appDir)); ?>/scripts/setup-sudoers.sh</code>
+                <button type="button" onclick="copyText('cmdSudoers')" class="btn bg-secondary shrink-0 py-2" title="Copy"><i class="fa fa-copy"></i></button>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-300 pt-1">
+                <?= rad_t('Atau install langsung lewat terminal Ubuntu tanpa web:', 'Or install directly via Ubuntu terminal without web:'); ?>
+              </p>
+              <div class="flex items-center gap-2">
+                <code id="cmdInstall" class="flex-1 min-w-0 whitespace-nowrap px-3 py-2 rounded-lg bg-slate-950 text-emerald-400 border border-slate-700/80 font-mono text-xs overflow-x-auto">sudo bash scripts/install-radius.sh --db-pass=MikhmonRad2026! --secret=<?= htmlspecialchars($cfg['default_secret']); ?> --allow-remote-db=1</code>
+                <button type="button" onclick="copyText('cmdInstall')" class="btn bg-secondary shrink-0 py-2" title="Copy"><i class="fa fa-copy"></i></button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      <?php } ?>
     </div>
 
     <!-- Right: Database Connection + Auto-Sync MikroTik -->

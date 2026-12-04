@@ -234,11 +234,15 @@ if (!function_exists('radius_config_path')) {
     if (!radius_is_linux()) {
       return array('os' => PHP_OS, 'is_linux' => false, 'installed' => false, 'active' => false, 'sudo_ready' => false, 'expire_cron' => false);
     }
-    $installed = trim((string)@shell_exec('which freeradius 2>/dev/null')) !== '' || file_exists('/etc/freeradius/3.0/radiusd.conf');
     $activeOut = trim((string)@shell_exec('systemctl is-active freeradius 2>/dev/null'));
     if ($activeOut === '') {
       $activeOut = trim((string)@shell_exec('sudo -n systemctl is-active freeradius 2>/dev/null'));
     }
+    $installed = file_exists('/usr/sbin/freeradius')
+      || is_dir('/etc/freeradius')
+      || file_exists('/etc/freeradius/3.0/radiusd.conf')
+      || trim((string)@shell_exec('which freeradius 2>/dev/null')) !== ''
+      || in_array($activeOut, array('active', 'inactive', 'failed'), true);
     $sudoCheck = trim((string)@shell_exec('sudo -n -l 2>/dev/null | grep -i "install-radius.sh"'));
     return array(
       'os'          => PHP_OS,
