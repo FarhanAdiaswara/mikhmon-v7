@@ -32,6 +32,9 @@ if ($uname !== '' && $source !== 'radius' && !empty($iphost)) {
   include_once('../lib/routeros_api.class.php');
   $API = new RouterosAPI();
   $API->debug = false;
+  $API->attempts = 1;
+  $API->timeout = 2;
+  $API->delay = 0;
   if ($API->connect($iphost, $userhost, decrypt($passwdhost))) {
     $getname = $API->comm('/ip/hotspot/user/print', array('?name' => $uname));
     if (is_array($getname) && count($getname) > 0) {

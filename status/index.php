@@ -18,9 +18,8 @@
 
 // hide all error
 error_reporting(0);
-ob_start("ob_gzhandler");
 
-$session = $_GET['session'];
+$session = isset($_GET['session']) ? $_GET['session'] : '';
 require('../lib/routeros_api.class.php');
 include('../lib/formatbytesbites.php');
 include_once('../lib/ros_helper.php');
@@ -63,7 +62,7 @@ $htmlThemeClass = (!isset($theme) || $theme !== 'light') ? 'dark' : '';
 <!-- Font Awesome -->
 <link rel="stylesheet" type="text/css" href="../css/font-awesome/css/font-awesome.min.css" />
 <!-- Tailwind UI -->
-<link rel="stylesheet" href="../css/tailwind.min.css?v=20261203">
+<link rel="stylesheet" href="../css/tailwind.min.css?v=20261204b">
 <link rel="icon" href="../img/favicon.png" />
 <script>
 function goBack() {
