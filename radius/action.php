@@ -376,4 +376,34 @@ if ($action === 'live_accounting') {
   }
 }
 
+if ($action === 'delete_history') {
+  $mode = isset($_POST['mode']) ? trim($_POST['mode']) : '';
+  $radacctId = isset($_POST['radacctid']) ? (int)$_POST['radacctid'] : 0;
+
+  $conn = radius_connect();
+  if (!$conn['ok']) {
+    json_out(false, $conn['error']);
+  }
+
+  try {
+    $pdo = $conn['pdo'];
+    if ($mode === 'single' && $radacctId > 0) {
+      $st = $pdo->prepare('DELETE FROM radacct WHERE radacctid = ? AND acctstoptime IS NOT NULL');
+      $st->execute(array($radacctId));
+      if ($st->rowCount() > 0) {
+        json_out(true, 'Riwayat sesi berhasil dihapus.');
+      }
+      json_out(false, 'Riwayat tidak ditemukan atau sesi masih aktif (Online).');
+    } elseif ($mode === 'all') {
+      $st = $pdo->prepare('DELETE FROM radacct WHERE acctstoptime IS NOT NULL');
+      $st->execute();
+      $deleted = $st->rowCount();
+      json_out(true, 'Berhasil menghapus ' . $deleted . ' riwayat sesi selesai (sesi Online tetap dipertahankan).');
+    }
+    json_out(false, 'Parameter hapus riwayat tidak valid.');
+  } catch (Exception $e) {
+    json_out(false, 'Gagal menghapus riwayat: ' . $e->getMessage());
+  }
+}
+
 json_out(false, 'Aksi tidak dikenal.');

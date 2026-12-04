@@ -92,92 +92,99 @@ if ($conn['ok']) {
       </div>
     <?php } ?>
 
-    <div class="grid grid-cols-12 gap-4 items-start">
-      <!-- Add / Edit NAS Form -->
-      <div class="col-span-12 lg:col-span-4">
-        <div class="card mb-0">
-          <div class="card-header">
-            <h3 id="nasFormTitle"><i class="fa fa-plus-circle"></i> Tambah / Edit NAS</h3>
-          </div>
-          <div class="card-body">
-            <form method="post" action="" class="space-y-3">
-              <input type="hidden" name="nas_id" id="n_id" value="0">
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">IP / Subnet Router (nasname)</label>
-                <input type="text" name="nasname" id="n_nasname" class="form-control" placeholder="192.168.88.1 atau 0.0.0.0/0" required>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Singkat (shortname)</label>
-                <input type="text" name="shortname" id="n_shortname" class="form-control" placeholder="MikroTik-Cabang1" required>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Shared Secret</label>
-                  <input type="text" name="secret" id="n_secret" class="form-control" value="<?= htmlspecialchars($cfg['default_secret']); ?>" required>
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">CoA Port</label>
-                  <input type="number" name="ports" id="n_ports" class="form-control" value="<?= (int)$cfg['coa_port']; ?>">
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Deskripsi</label>
-                <input type="text" name="description" id="n_desc" class="form-control" placeholder="Opsional">
-              </div>
-              <div class="flex items-center gap-2">
-                <button type="submit" name="save_nas" id="btnSaveNas" class="btn bg-primary flex-1 py-2"><i class="fa fa-save"></i> Tambah NAS</button>
-                <button type="button" id="btnCancelNas" onclick="resetNasForm()" class="btn bg-secondary py-2 hidden"><i class="fa fa-times"></i> Batal</button>
-              </div>
-            </form>
-          </div>
+    <!-- NAS List (Full Width Clean Table) -->
+    <div class="card mb-0">
+      <div class="card-header">
+        <h3><i class="fa fa-server"></i> Daftar NAS Clients (<?= count($nasList); ?>)</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openNasModal()" class="btn bg-primary">
+            <i class="fa fa-plus"></i> Tambah NAS
+          </button>
+          <a href="./?radius=setup&session=<?= $session; ?>" class="btn bg-secondary"><i class="fa fa-cog"></i> RADIUS Setup</a>
         </div>
       </div>
-
-      <!-- NAS List -->
-      <div class="col-span-12 lg:col-span-8">
-        <div class="card mb-0">
-          <div class="card-header">
-            <h3><i class="fa fa-server"></i> Daftar NAS Clients (<?= count($nasList); ?>)</h3>
-            <a href="./?radius=setup&session=<?= $session; ?>" class="btn bg-secondary"><i class="fa fa-cog"></i> RADIUS Setup</a>
-          </div>
-          <div class="card-body">
-            <div class="overflow box-bordered" style="max-height: 70vh;">
-              <table id="dataTable" class="table table-bordered table-hover text-nowrap">
-                <thead>
+      <div class="card-body space-y-3">
+        <div class="max-w-xs">
+          <input id="filterTable" type="text" class="form-control" placeholder="Search IP / shortname...">
+        </div>
+        <div class="overflow box-bordered" style="max-height: 72vh;">
+          <table id="dataTable" class="table table-bordered table-hover text-nowrap">
+            <thead>
+              <tr>
+                <th class="text-center w-20">Aksi</th>
+                <th>IP Router (NAS)</th>
+                <th>Shortname</th>
+                <th>Secret</th>
+                <th>CoA Port</th>
+                <th>Deskripsi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php if (count($nasList) === 0) { ?>
+                <tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada NAS client terdaftar. Klik <b>Tambah NAS</b> untuk mendaftarkan router.</td></tr>
+              <?php } else {
+                foreach ($nasList as $n) { ?>
                   <tr>
-                    <th class="text-center">Aksi</th>
-                    <th>IP Router (NAS)</th>
-                    <th>Shortname</th>
-                    <th>Secret</th>
-                    <th>CoA Port</th>
-                    <th>Deskripsi</th>
+                    <td class="text-center space-x-2">
+                      <i class="fa fa-edit text-primary pointer" title="Edit NAS"
+                         onclick='fillNas(<?= json_encode($n); ?>)'></i>
+                      <i class="fa fa-trash text-danger pointer" title="Hapus NAS"
+                         onclick="mikhmonConfirmDelete('Yakin ingin menghapus NAS <b><?= htmlspecialchars($n['nasname']); ?></b>?', function(){ window.location='./?radius=nas&del_nas=<?= (int)$n['id']; ?>&session=<?= $session; ?>'; })"></i>
+                    </td>
+                    <td class="font-mono font-semibold"><?= htmlspecialchars($n['nasname']); ?></td>
+                    <td><?= htmlspecialchars($n['shortname']); ?></td>
+                    <td class="font-mono"><?= htmlspecialchars($n['secret']); ?></td>
+                    <td><?= htmlspecialchars($n['ports'] ?: '3799'); ?></td>
+                    <td class="text-slate-500 dark:text-slate-400"><?= htmlspecialchars($n['description'] ?: '-'); ?></td>
                   </tr>
-                </thead>
-                <tbody>
-                  <?php if (count($nasList) === 0) { ?>
-                    <tr><td colspan="6" class="text-center py-6 text-slate-400">Belum ada NAS client terdaftar.</td></tr>
-                  <?php } else {
-                    foreach ($nasList as $n) { ?>
-                      <tr>
-                        <td class="text-center space-x-2">
-                          <i class="fa fa-edit text-primary pointer" title="Edit NAS"
-                             onclick='fillNas(<?= json_encode($n); ?>)'></i>
-                          <i class="fa fa-trash text-danger pointer" title="Hapus NAS"
-                             onclick="mikhmonConfirmDelete('Yakin ingin menghapus NAS <b><?= htmlspecialchars($n['nasname']); ?></b>?', function(){ window.location='./?radius=nas&del_nas=<?= (int)$n['id']; ?>&session=<?= $session; ?>'; })"></i>
-                        </td>
-                        <td class="font-mono font-semibold"><?= htmlspecialchars($n['nasname']); ?></td>
-                        <td><?= htmlspecialchars($n['shortname']); ?></td>
-                        <td class="font-mono"><?= htmlspecialchars($n['secret']); ?></td>
-                        <td><?= htmlspecialchars($n['ports'] ?: '3799'); ?></td>
-                        <td><?= htmlspecialchars($n['description']); ?></td>
-                      </tr>
-                  <?php }
-                  } ?>
-                </tbody>
-              </table>
+              <?php }
+              } ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Tambah / Edit NAS -->
+    <div id="modalRadiusNas" class="hidden fixed inset-0 z-[9990] bg-slate-950/65 backdrop-blur-sm items-center justify-center p-4" onclick="if(event.target===this) closeNasModal()">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+          <h3 id="nasModalTitle" class="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
+            <i class="fa fa-plus-circle text-indigo-500"></i> Tambah NAS / Router
+          </h3>
+          <button type="button" onclick="closeNasModal()" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+        <form method="post" action="" class="p-5 space-y-3.5">
+          <input type="hidden" name="nas_id" id="n_id" value="0">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">IP / Subnet Router (nasname)</label>
+            <input type="text" name="nasname" id="n_nasname" class="form-control" placeholder="192.168.88.1 atau 0.0.0.0/0" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Singkat (shortname)</label>
+            <input type="text" name="shortname" id="n_shortname" class="form-control" placeholder="MikroTik-Cabang1" required>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Shared Secret</label>
+              <input type="text" name="secret" id="n_secret" class="form-control" value="<?= htmlspecialchars($cfg['default_secret']); ?>" required>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">CoA Port</label>
+              <input type="number" name="ports" id="n_ports" class="form-control" value="<?= (int)$cfg['coa_port']; ?>">
             </div>
           </div>
-        </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Deskripsi</label>
+            <input type="text" name="description" id="n_desc" class="form-control" placeholder="Opsional">
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="closeNasModal()" class="btn bg-secondary px-4 py-2"><i class="fa fa-times"></i> Batal</button>
+            <button type="submit" name="save_nas" id="btnSaveNas" class="btn bg-primary px-4 py-2"><i class="fa fa-save"></i> Tambah NAS</button>
+          </div>
+        </form>
       </div>
     </div>
   <?php } ?>
@@ -187,6 +194,44 @@ if ($conn['ok']) {
   var defaultNasSecret = <?= json_encode($cfg['default_secret']); ?>;
   var defaultNasPort = <?= (int)$cfg['coa_port']; ?>;
 
+  $(document).ready(function() {
+    $("#filterTable").on("keyup", function() {
+      var val = $(this).val().toLowerCase();
+      $("#dataTable tbody tr").filter(function() {
+        $(this).toggle($(this).text().toLowerCase().indexOf(val) > -1);
+      });
+    });
+  });
+
+  function showNasModal() {
+    var m = document.getElementById('modalRadiusNas');
+    if (m) {
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+  }
+
+  function closeNasModal() {
+    var m = document.getElementById('modalRadiusNas');
+    if (m) {
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+  }
+
+  function openNasModal() {
+    document.getElementById('n_id').value = 0;
+    document.getElementById('n_nasname').value = '';
+    document.getElementById('n_shortname').value = '';
+    document.getElementById('n_secret').value = defaultNasSecret;
+    document.getElementById('n_ports').value = defaultNasPort;
+    document.getElementById('n_desc').value = '';
+    document.getElementById('nasModalTitle').innerHTML = '<i class="fa fa-plus-circle text-indigo-500"></i> Tambah NAS / Router';
+    document.getElementById('btnSaveNas').innerHTML = '<i class="fa fa-save"></i> Tambah NAS';
+    showNasModal();
+    setTimeout(function() { document.getElementById('n_nasname').focus(); }, 50);
+  }
+
   function fillNas(n) {
     document.getElementById('n_id').value = n.id || 0;
     document.getElementById('n_nasname').value = n.nasname || '';
@@ -194,21 +239,13 @@ if ($conn['ok']) {
     document.getElementById('n_secret').value = n.secret || defaultNasSecret;
     document.getElementById('n_ports').value = n.ports || defaultNasPort;
     document.getElementById('n_desc').value = n.description || '';
-    document.getElementById('nasFormTitle').innerHTML = '<i class="fa fa-edit"></i> Edit NAS #' + (n.id || '');
+    document.getElementById('nasModalTitle').innerHTML = '<i class="fa fa-edit text-indigo-500"></i> Edit NAS #' + (n.id || '');
     document.getElementById('btnSaveNas').innerHTML = '<i class="fa fa-save"></i> Simpan Perubahan';
-    document.getElementById('btnCancelNas').classList.remove('hidden');
-    document.getElementById('n_nasname').focus();
+    showNasModal();
+    setTimeout(function() { document.getElementById('n_nasname').focus(); }, 50);
   }
 
-  function resetNasForm() {
-    document.getElementById('n_id').value = 0;
-    document.getElementById('n_nasname').value = '';
-    document.getElementById('n_shortname').value = '';
-    document.getElementById('n_secret').value = defaultNasSecret;
-    document.getElementById('n_ports').value = defaultNasPort;
-    document.getElementById('n_desc').value = '';
-    document.getElementById('nasFormTitle').innerHTML = '<i class="fa fa-plus-circle"></i> Tambah / Edit NAS';
-    document.getElementById('btnSaveNas').innerHTML = '<i class="fa fa-save"></i> Tambah NAS';
-    document.getElementById('btnCancelNas').classList.add('hidden');
-  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeNasModal();
+  });
 </script>

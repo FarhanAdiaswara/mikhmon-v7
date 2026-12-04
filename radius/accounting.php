@@ -89,6 +89,10 @@ if ($conn['ok']) {
             <button type="button" id="btnAutoRefresh" onclick="toggleAutoRefresh()" class="btn bg-success" title="Toggle Auto Refresh 5 detik">
               <i class="fa fa-bolt"></i> Auto 5s
             </button>
+          <?php } else { ?>
+            <button type="button" onclick="deleteAllHistory()" class="btn bg-danger" title="Hapus semua riwayat sesi selesai">
+              <i class="fa fa-trash"></i> Hapus Riwayat
+            </button>
           <?php } ?>
           <button type="button" onclick="refreshLiveAccounting(true)" class="btn bg-secondary" title="Reload"><i id="iconReloadAcct" class="fa fa-refresh"></i></button>
         </div>
@@ -102,9 +106,7 @@ if ($conn['ok']) {
           <table id="dataTable" class="table table-bordered table-hover text-nowrap">
             <thead>
               <tr>
-                <?php if ($view === 'active') { ?>
-                  <th class="text-center">Aksi</th>
-                <?php } ?>
+                <th class="text-center">Aksi</th>
                 <th>Username</th>
                 <th>NAS IP</th>
                 <th>Client IP</th>
@@ -118,7 +120,7 @@ if ($conn['ok']) {
             </thead>
             <tbody id="acctTableBody">
               <?php if (count($rows) === 0) { ?>
-                <tr><td colspan="<?= $view === 'active' ? 10 : 9; ?>" class="text-center py-6 text-slate-400">Belum ada data sesi RADIUS.</td></tr>
+                <tr><td colspan="10" class="text-center py-6 text-slate-400">Belum ada data sesi RADIUS.</td></tr>
               <?php } else {
                 foreach ($rows as $r) {
                   $isOnline = empty($r['acctstoptime']);
@@ -127,14 +129,19 @@ if ($conn['ok']) {
                   $dnBytes  = isset($r['live_download']) ? (float)$r['live_download'] : (float)$r['acctoutputoctets'];
                 ?>
                   <tr>
-                    <?php if ($view === 'active') { ?>
-                      <td class="text-center">
+                    <td class="text-center">
+                      <?php if ($view === 'active') { ?>
                         <button type="button" class="btn bg-danger px-2.5 py-1" title="CoA Disconnect"
                           onclick="disconnectRadiusUser('<?= htmlspecialchars($r['username'], ENT_QUOTES); ?>', '<?= htmlspecialchars($r['framedipaddress'], ENT_QUOTES); ?>', '<?= htmlspecialchars($r['nasipaddress'], ENT_QUOTES); ?>', '<?= htmlspecialchars($r['acctsessionid'], ENT_QUOTES); ?>')">
                           <i class="fa fa-plug"></i> Kick
                         </button>
-                      </td>
-                    <?php } ?>
+                      <?php } elseif (!$isOnline) { ?>
+                        <i class="fa fa-trash text-danger pointer" title="Hapus Riwayat"
+                          onclick="deleteHistoryRow(<?= (int)$r['radacctid']; ?>, '<?= htmlspecialchars($r['username'], ENT_QUOTES); ?>')"></i>
+                      <?php } else { ?>
+                        <span class="text-xs text-slate-400" title="Sesi masih online">-</span>
+                      <?php } ?>
+                    </td>
                     <td class="font-mono font-semibold"><?= htmlspecialchars($r['username']); ?></td>
                     <td class="font-mono"><?= htmlspecialchars($r['nasipaddress']); ?></td>
                     <td class="font-mono"><?= htmlspecialchars($r['framedipaddress'] ?: '-'); ?></td>
@@ -202,8 +209,7 @@ if ($conn['ok']) {
     var tbody = document.getElementById('acctTableBody');
     if (!tbody) return;
     if (!rows || rows.length === 0) {
-      var span = (acctView === 'active') ? 10 : 9;
-      tbody.innerHTML = '<tr><td colspan="' + span + '" class="text-center py-6 text-slate-400">Belum ada data sesi RADIUS.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center py-6 text-slate-400">Belum ada data sesi RADIUS.</td></tr>';
       return;
     }
     var html = '';
@@ -215,6 +221,12 @@ if ($conn['ok']) {
           + '<button type="button" class="btn bg-danger px-2.5 py-1" title="CoA Disconnect" '
           + 'onclick="disconnectRadiusUser(\'' + escHtml(r.username) + '\',\'' + escHtml(r.framedipaddress) + '\',\'' + escHtml(r.nasipaddress) + '\',\'' + escHtml(r.acctsessionid) + '\')">'
           + '<i class="fa fa-plug"></i> Kick</button></td>';
+      } else if (!r.online) {
+        html += '<td class="text-center">'
+          + '<i class="fa fa-trash text-danger pointer" title="Hapus Riwayat" '
+          + 'onclick="deleteHistoryRow(' + (parseInt(r.radacctid, 10) || 0) + ',\'' + escHtml(r.username) + '\')"></i></td>';
+      } else {
+        html += '<td class="text-center"><span class="text-xs text-slate-400" title="Sesi masih online">-</span></td>';
       }
       html += '<td class="font-mono font-semibold">' + escHtml(r.username) + '</td>';
       html += '<td class="font-mono">' + escHtml(r.nasipaddress) + '</td>';
@@ -312,6 +324,33 @@ if ($conn['ok']) {
         session: acctSession
       }, function(res) {
         mikhmonAlert(res.ok ? 'success' : 'error', 'Disconnect RADIUS', res.message, function() {
+          refreshLiveAccounting(true);
+        });
+      }, 'json');
+    });
+  }
+
+  function deleteHistoryRow(radacctId, username) {
+    mikhmonConfirmDelete('Yakin ingin menghapus riwayat sesi user <b>' + username + '</b>?', function() {
+      $.post('./radius/action.php', {
+        action: 'delete_history',
+        mode: 'single',
+        radacctid: radacctId
+      }, function(res) {
+        mikhmonAlert(res.ok ? 'success' : 'error', 'Hapus Riwayat', res.message, function() {
+          refreshLiveAccounting(true);
+        });
+      }, 'json');
+    });
+  }
+
+  function deleteAllHistory() {
+    mikhmonConfirmDelete('Yakin ingin menghapus <b>semua riwayat sesi yang sudah selesai</b>?<br><span class="text-xs text-slate-400">Sesi yang masih Online tidak akan dihapus.</span>', function() {
+      $.post('./radius/action.php', {
+        action: 'delete_history',
+        mode: 'all'
+      }, function(res) {
+        mikhmonAlert(res.ok ? 'success' : 'error', 'Hapus Semua Riwayat', res.message, function() {
           refreshLiveAccounting(true);
         });
       }, 'json');
