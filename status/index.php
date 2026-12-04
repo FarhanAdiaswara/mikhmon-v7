@@ -24,6 +24,7 @@ $session = $_GET['session'];
 require('../lib/routeros_api.class.php');
 include('../lib/formatbytesbites.php');
 include_once('../lib/ros_helper.php');
+include_once('../lib/radius_db.php');
 include('../include/config.php');
 
 // theme  
@@ -87,45 +88,141 @@ function goBack() {
 </div>
 <?php
 if (isset($_POST['nama'])) {
-	$name = ($_POST['nama']);
-	if ($API->connect($iphost, $userhost, decrypt($passwdhost))) {
+	$name = trim($_POST['nama']);
+	$user = '';
+	$profile = '';
+	$exp = '';
+	$uptime = '0s';
+	$bytetot = '0 B';
+	$dataleft = 'Unlimited';
+	$getvalid = '-';
+	$isExpired = false;
+	$foundSource = '';
+
+	// 1. Check Local MikroTik Hotspot User
+	if (!empty($iphost) && $API->connect($iphost, $userhost, decrypt($passwdhost))) {
 		$getuser = $API->comm("/ip/hotspot/user/print", array("?name" => "$name"));
-		$user = $getuser[0]['name'];
-		$profile = $getuser[0]['profile'];
-		$exp = $getuser[0]['comment'];
-		$uptime = formatDTM($getuser[0]['uptime']);
-		$getbytein = $getuser[0]['bytes-in'];
-		$getbyteo = $getuser[0]['bytes-out'];
-		$getbytetot = ($getbytein + $getbyteo);
-		$bytetot = formatBytes($getbytetot, 2);
-		$limitup = $getuser[0]['limit-uptime'];
-		$limitbyte = $getuser[0]['limit-bytes-total'];
-		if ($limitbyte == "") {
-			$dataleft = "Unlimited";
-		} elseif ($limitbyte < $getbytetot) {
-			$dataleft = "0 Byte";
-		} else {
-			$dataleft = formatBytes($limitbyte - $getbytetot, 2);
+		if (is_array($getuser) && count($getuser) > 0 && !empty($getuser[0]['name'])) {
+			$foundSource = 'local';
+			$user = $getuser[0]['name'];
+			$profile = $getuser[0]['profile'];
+			$exp = $getuser[0]['comment'];
+			$uptime = formatDTM($getuser[0]['uptime']);
+			$getbytein = $getuser[0]['bytes-in'];
+			$getbyteo = $getuser[0]['bytes-out'];
+			$getbytetot = ($getbytein + $getbyteo);
+			$bytetot = formatBytes($getbytetot, 2);
+			$limitup = $getuser[0]['limit-uptime'];
+			$limitbyte = $getuser[0]['limit-bytes-total'];
+			if ($limitbyte == "") {
+				$dataleft = "Unlimited";
+			} elseif ($limitbyte < $getbytetot) {
+				$dataleft = "0 Byte";
+			} else {
+				$dataleft = formatBytes($limitbyte - $getbytetot, 2);
+			}
+
+			$getprofile = $API->comm("/ip/hotspot/user/profile/print", array("?name" => "$profile", ));
+			$ponlogin = $getprofile[0]['on-login'];
+			$getvalid = explode(",", $ponlogin)[3];
+			$unit = substr($getvalid, -1);
+			if ($unit == "d") {
+				$getvalid = substr($getvalid, 0, strlen($getvalid) - 1) . " " . $title[13];
+			} elseif ($unit == "h") {
+				$getvalid = substr($getvalid, 0, strlen($getvalid) - 1) . " " . $title[14];
+			}
+
+			$isExpired = ($limitup == "1s" || ($limitup != "" && $uptime == $limitup) || ($limitbyte != "" && $getbyteo == $limitbyte));
 		}
-
-		$getprofile = $API->comm("/ip/hotspot/user/profile/print", array("?name" => "$profile", ));
-		$ponlogin = $getprofile[0]['on-login'];
-		$getvalid = explode(",", $ponlogin)[3];
-		$unit = substr($getvalid, -1);
-		if ($unit == "d") {
-			$getvalid = substr($getvalid, 0, strlen($getvalid) - 1) . " " . $title[13];
-		} elseif ($unit == "h") {
-			$getvalid = substr($getvalid, 0, strlen($getvalid) - 1) . " " . $title[14];
-		}
-
-
+		$API->disconnect();
 	}
-  
-	$hasExpDate = (ros_date_to_iso($exp) !== '');
+
+	// 2. Fallback: Check FreeRADIUS Database
+	if ($foundSource === '') {
+		$conn = radius_connect();
+		if ($conn['ok']) {
+			try {
+				$pdo = $conn['pdo'];
+				radius_ensure_meta_table($pdo);
+
+				$stU = $pdo->prepare("SELECT username FROM radcheck WHERE username = ? AND attribute = 'Cleartext-Password' LIMIT 1");
+				$stU->execute(array($name));
+				if ($stU->fetch()) {
+					$foundSource = 'radius';
+					$user = $name;
+
+					$stG = $pdo->prepare('SELECT groupname FROM radusergroup WHERE username = ? ORDER BY priority ASC LIMIT 1');
+					$stG->execute(array($name));
+					$gRow = $stG->fetch();
+					$profile = $gRow ? (string)$gRow['groupname'] : '-';
+
+					$validStr = '';
+					$validSec = 0;
+					if ($profile !== '' && $profile !== '-') {
+						$stP = $pdo->prepare('SELECT validity FROM mikhmon_profiles WHERE groupname = ? LIMIT 1');
+						$stP->execute(array($profile));
+						$pRow = $stP->fetch();
+						$validStr = $pRow ? trim((string)$pRow['validity']) : '';
+						$validSec = radius_validity_to_seconds($validStr);
+					}
+					$getvalid = $validStr !== '' ? $validStr : 'Unlimited';
+					$unit = substr($validStr, -1);
+					if ($unit == "d") {
+						$getvalid = substr($validStr, 0, strlen($validStr) - 1) . " " . $title[13];
+					} elseif ($unit == "h") {
+						$getvalid = substr($validStr, 0, strlen($validStr) - 1) . " " . $title[14];
+					}
+
+					// Accounting totals since voucher created_at
+					$stM = $pdo->prepare('SELECT created_at FROM mikhmon_rad_vouchers WHERE username = ? LIMIT 1');
+					$stM->execute(array($name));
+					$mRow = $stM->fetch();
+					if ($mRow && !empty($mRow['created_at'])) {
+						$stA = $pdo->prepare("
+							SELECT MIN(acctstarttime) AS first_login,
+							       COALESCE(SUM(COALESCE(acctsessiontime, 0)), 0) AS total_sec,
+							       COALESCE(SUM(COALESCE(acctinputoctets, 0) + COALESCE(acctoutputoctets, 0)), 0) AS total_bytes
+							FROM radacct
+							WHERE username = ? AND acctstarttime IS NOT NULL AND acctstarttime >= TIMESTAMPADD(SECOND, -5, ?)
+						");
+						$stA->execute(array($name, $mRow['created_at']));
+					} else {
+						$stA = $pdo->prepare("
+							SELECT MIN(acctstarttime) AS first_login,
+							       COALESCE(SUM(COALESCE(acctsessiontime, 0)), 0) AS total_sec,
+							       COALESCE(SUM(COALESCE(acctinputoctets, 0) + COALESCE(acctoutputoctets, 0)), 0) AS total_bytes
+							FROM radacct
+							WHERE username = ? AND acctstarttime IS NOT NULL
+						");
+						$stA->execute(array($name));
+					}
+					$aRow = $stA->fetch();
+					$uptime = radius_format_duration($aRow ? (int)$aRow['total_sec'] : 0);
+					$bytetot = radius_format_bytes($aRow ? (float)$aRow['total_bytes'] : 0);
+
+					$stE = $pdo->prepare("SELECT value FROM radcheck WHERE username = ? AND attribute = 'Expiration' LIMIT 1");
+					$stE->execute(array($name));
+					$eRow = $stE->fetch();
+					if ($eRow && trim((string)$eRow['value']) !== '') {
+						$exp = trim((string)$eRow['value']);
+					} elseif ($aRow && !empty($aRow['first_login']) && $validSec > 0) {
+						$stCalc = $pdo->prepare("SELECT DATE_FORMAT(TIMESTAMPADD(SECOND, ?, ?), '%d %b %Y %H:%i:%s')");
+						$stCalc->execute(array($validSec, $aRow['first_login']));
+						$exp = (string)$stCalc->fetchColumn();
+					} else {
+						$exp = '-';
+					}
+				}
+			} catch (Exception $e) {
+			}
+		}
+	}
+
+	$hasExpDate = ($foundSource === 'radius') ? true : (ros_date_to_iso($exp) !== '');
 	if ($user == "" || !$hasExpDate) {
-		echo "<h3 class='text-center text-sm font-semibold mt-4'>User <i class='text-indigo-500'>$name</i> $title[9]</h3>";
-	} elseif ($limitup == "1s" || $uptime == $limitup || $getbyteo == $limitbyte) {
-		echo "<h3 class='text-center text-sm font-semibold mt-4'>User <i class='text-indigo-500'>$name</i> $title[10]</h3>";
+		echo "<h3 class='text-center text-sm font-semibold mt-4'>User <i class='text-indigo-500'>" . htmlspecialchars($name) . "</i> $title[9]</h3>";
+	} elseif ($isExpired) {
+		echo "<h3 class='text-center text-sm font-semibold mt-4'>User <i class='text-indigo-500'>" . htmlspecialchars($name) . "</i> $title[10]</h3>";
 	}
 	if ($user == "" || !$hasExpDate) {
 	} else {
@@ -135,7 +232,7 @@ if (isset($_POST['nama'])) {
 <div class="card-header">
     <h3>
       <i class="fa fa-user mr-1"></i>
-        User Details
+        User Details <?= $foundSource === 'radius' ? '<span class="text-xs font-normal text-indigo-500">(RADIUS)</span>' : ''; ?>
     </h3>
   </div>
   <div class="card-body">
@@ -144,21 +241,21 @@ if (isset($_POST['nama'])) {
 	echo "<table class='table table-bordered table-hover text-nowrap'>";
 	echo "	<tr>";
 	echo "		<td >$title[1]</td>";
-	echo "		<td > $user</td>";
+	echo "		<td > " . htmlspecialchars($user) . "</td>";
 	echo "	</tr>";
 	echo "	<tr>";
 	echo "		<td >$title[2]</td>";
-	echo "		<td > $profile</td>";
+	echo "		<td > " . htmlspecialchars($profile) . "</td>";
 	echo "	</tr>";
 	echo "	<tr>";
 	echo "		<td >$title[3]</td>";
-	echo "		<td > $uptime</td>";
+	echo "		<td > " . htmlspecialchars($uptime) . "</td>";
 	echo "	</tr>";
 	echo "	<tr>";
 	echo "		<td >$title[4]</td>";
-	echo "		<td > $bytetot</td>";
+	echo "		<td > " . htmlspecialchars($bytetot) . "</td>";
 	echo "	</tr>";
-	if ($limitup == "1s" || $uptime == $limitup || $getbyteo == $limitbyte) {
+	if ($isExpired) {
 		echo "	<tr>";
 		echo "		<td >Status</td>";
 		echo "		<td >$title[16]</td>";
@@ -168,15 +265,15 @@ if (isset($_POST['nama'])) {
 	} else {
 		echo "	<tr>";
 		echo "		<td >$title[5]</td>";
-		echo "		<td > $dataleft</td>";
+		echo "		<td > " . htmlspecialchars($dataleft) . "</td>";
 		echo "	</tr>";
 		echo "	<tr>";
 		echo "		<td >$title[6]</td>";
-		echo "		<td >$getvalid</td>";
+		echo "		<td >" . htmlspecialchars($getvalid) . "</td>";
 		echo "	</tr>";
 				echo "	<tr>";
 		echo "		<td >$title[8]</td>";
-		echo "		<td >$exp</td>";
+		echo "		<td >" . htmlspecialchars($exp) . "</td>";
 		echo "	</tr>";
 		echo "	<tr>";
 		echo "		<td >Status</td>";
@@ -186,8 +283,6 @@ if (isset($_POST['nama'])) {
 		echo "</div>";
 	}
 }
-$API->disconnect();
-
 }
 
 ?>
