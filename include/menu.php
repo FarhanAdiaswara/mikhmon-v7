@@ -219,6 +219,10 @@ $themeToggleUrl = $cleanUrl . (strpos($cleanUrl, '?') !== false ? '&' : '?') . '
         }
         ?>
       </select>
+      <button type="button" id="btnWebUpdate" onclick="triggerWebUpdate()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors cursor-pointer" title="<?= ($langid == 'id') ? 'Pembaruan tersedia' : 'Update available'; ?>">
+        <i class="fa fa-cloud-download"></i>
+        <span>Update</span>
+      </button>
       <a href="javascript:void(0)" onclick="notify('<?= $_loading_theme ?>'); stheme('<?= $themeToggleUrl; ?>')" class="nav-pill" title="Switch to <?= ucfirst($nextTheme); ?> theme">
         <i class="fa <?= ($theme === 'dark') ? 'fa-sun-o text-amber-400' : 'fa-moon-o text-indigo-500'; ?>"></i>
         <span class="hidden md:inline"><?= ($theme === 'dark') ? 'Light' : 'Dark'; ?></span>
@@ -299,6 +303,10 @@ $themeToggleUrl = $cleanUrl . (strpos($cleanUrl, '?') !== false ? '&' : '?') . '
         }
         ?>
       </select>
+      <button type="button" id="btnWebUpdate" onclick="triggerWebUpdate()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors cursor-pointer" title="<?= ($langid == 'id') ? 'Pembaruan tersedia' : 'Update available'; ?>">
+        <i class="fa fa-cloud-download"></i>
+        <span>Update</span>
+      </button>
       <a href="javascript:void(0)" onclick="notify('<?= $_loading_theme ?>'); stheme('<?= $themeToggleUrl; ?>')" class="nav-pill" title="Switch to <?= ucfirst($nextTheme); ?> theme">
         <i class="fa <?= ($theme === 'dark') ? 'fa-sun-o text-amber-400' : 'fa-moon-o text-indigo-500'; ?>"></i>
         <span class="hidden md:inline"><?= ($theme === 'dark') ? 'Light' : 'Dark'; ?></span>
@@ -420,6 +428,98 @@ $themeToggleUrl = $cleanUrl . (strpos($cleanUrl, '?') !== false ? '&' : '?') . '
 <?php
   include('./include/info.php');
 } ?>
+
+<script>
+  var mikhmonUpdateInfo = null;
+  var mikhmonUpdating = false;
+
+  $(document).ready(function() {
+    $.getJSON('./settings/update_action.php?action=check', function(res) {
+      if (res && res.ok && res.has_update) {
+        mikhmonUpdateInfo = res;
+        var btn = document.getElementById('btnWebUpdate');
+        if (btn) {
+          btn.classList.remove('hidden');
+          btn.classList.add('inline-flex');
+        }
+      }
+    });
+  });
+
+  function triggerWebUpdate() {
+    if (mikhmonUpdating || !mikhmonUpdateInfo) return;
+    var isId = (window.MIKHMON_LANG === 'id');
+    var info = mikhmonUpdateInfo;
+    var verHtml = '<div class="mt-2 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono">'
+      + (info.local_short || '-') + ' &rarr; <b class="text-emerald-500">' + (info.remote_short || 'latest') + '</b>'
+      + (info.remote_msg ? '<div class="mt-1 font-sans text-slate-600 dark:text-slate-300">' + $('<div>').text(info.remote_msg).html() + '</div>' : '')
+      + '</div>';
+
+    if (!info.is_linux) {
+      mikhmonAlert(
+        'info',
+        isId ? 'Pembaruan Tersedia' : 'Update Available',
+        (isId ? 'Versi baru tersedia di GitHub. Jalankan <code>git pull</code> di terminal untuk memperbarui.' : 'A new version is available on GitHub. Run <code>git pull</code> in your terminal to update.') + verHtml
+      );
+      return;
+    }
+
+    if (!info.can_web_update) {
+      mikhmonAlert(
+        'info',
+        isId ? 'Aktifkan Update 1-Klik' : 'Enable 1-Click Update',
+        (isId ? 'Jalankan perintah ini sekali di SSH Ubuntu agar tombol Update bisa langsung berjalan dari web:' : 'Run this command once in Ubuntu SSH to enable 1-click Web Update:')
+        + '<div class="mt-2 p-2 rounded-lg bg-slate-950 text-sky-400 font-mono text-[11px] break-all">' + $('<div>').text(info.setup_cmd).html() + '</div>'
+        + verHtml
+      );
+      return;
+    }
+
+    mikhmonAlert(
+      'confirm',
+      isId ? 'Update MIKHMON' : 'Update MIKHMON',
+      (isId ? 'Pembaruan baru tersedia di GitHub. Update MIKHMON sekarang? (Konfigurasi Anda tetap aman.)' : 'A new update is available on GitHub. Update MIKHMON now? (Your config remains safe.)') + verHtml,
+      function(ok) {
+        if (!ok) return;
+        mikhmonUpdating = true;
+        var btn = document.getElementById('btnWebUpdate');
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<i class="fa fa-circle-o-notch fa-spin"></i> <span>' + (isId ? 'Memperbarui...' : 'Updating...') + '</span>';
+        }
+        $.ajax({
+          url: './settings/update_action.php',
+          type: 'POST',
+          data: { action: 'run_update' },
+          dataType: 'json',
+          success: function(res) {
+            mikhmonUpdating = false;
+            if (res && res.ok) {
+              mikhmonAlert('success', isId ? 'Update Berhasil' : 'Update Succeeded', res.message, function() {
+                location.reload();
+              });
+            } else {
+              if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa fa-cloud-download"></i> <span>Update</span>';
+              }
+              mikhmonAlert('error', isId ? 'Update Gagal' : 'Update Failed', (res && res.message) ? res.message : 'Unknown error');
+            }
+          },
+          error: function(xhr) {
+            mikhmonUpdating = false;
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fa fa-cloud-download"></i> <span>Update</span>';
+            }
+            mikhmonAlert('error', 'Error', (isId ? 'Request update gagal' : 'Update request failed') + ' (' + xhr.status + ').');
+          }
+        });
+      },
+      '<i class="fa fa-cloud-download"></i> Update'
+    );
+  }
+</script>
 
 <div id="main">
   <div id="loading" class="lds-dual-ring"></div>

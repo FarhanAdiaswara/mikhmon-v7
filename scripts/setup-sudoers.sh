@@ -14,13 +14,17 @@ fi
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INSTALL_SCRIPT="${APP_DIR}/scripts/install-radius.sh"
+UPDATE_SCRIPT="${APP_DIR}/scripts/update-mikhmon.sh"
 SUDOERS_FILE="/etc/sudoers.d/mikhmon-radius"
 
 chmod +x "$INSTALL_SCRIPT"
+[[ -f "$UPDATE_SCRIPT" ]] && chmod +x "$UPDATE_SCRIPT"
 
 cat > "$SUDOERS_FILE" <<EOF
-# MIKHMON V3 scoped FreeRADIUS web controls
+# MIKHMON V3 scoped FreeRADIUS & web updater controls
 www-data ALL=(root) NOPASSWD: /bin/bash ${INSTALL_SCRIPT} *
+www-data ALL=(root) NOPASSWD: /bin/bash ${UPDATE_SCRIPT}
+www-data ALL=(root) NOPASSWD: /usr/local/bin/mikhmon-update
 www-data ALL=(root) NOPASSWD: /usr/bin/systemctl start freeradius, /usr/bin/systemctl stop freeradius, /usr/bin/systemctl restart freeradius, /usr/bin/systemctl status freeradius, /usr/bin/systemctl is-active freeradius
 www-data ALL=(root) NOPASSWD: /bin/systemctl start freeradius, /bin/systemctl stop freeradius, /bin/systemctl restart freeradius, /bin/systemctl status freeradius, /bin/systemctl is-active freeradius
 www-data ALL=(root) NOPASSWD: /usr/bin/radclient *

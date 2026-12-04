@@ -274,6 +274,9 @@ git -C "\$APP_DIR" pull --ff-only origin "${BRANCH}"
 chown -R www-data:www-data "\$APP_DIR"
 chmod -R 775 "\${APP_DIR}/include" "\${APP_DIR}/img" "\${APP_DIR}/voucher"
 chmod +x "\${APP_DIR}/scripts/"*.sh 2>/dev/null || true
+if [[ -f "\${APP_DIR}/scripts/setup-sudoers.sh" ]]; then
+  bash "\${APP_DIR}/scripts/setup-sudoers.sh" >/dev/null 2>&1 || true
+fi
 if [[ -f "\${APP_DIR}/scripts/setup-expire-cron.sh" ]]; then
   bash "\${APP_DIR}/scripts/setup-expire-cron.sh" >/dev/null 2>&1 || true
 fi
